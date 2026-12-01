@@ -55,10 +55,12 @@ export function MetaRatingBreakdown({
             to a 0–100 scale.
           </p>
         </div>
-        <p className="font-display text-3xl text-primary">
-          {metaRating != null ? Math.round(metaRating) : "—"}
-          <span className="text-sm text-muted-foreground">/100</span>
-        </p>
+        {metaRating != null && (
+          <p className="font-display text-3xl text-primary">
+            {Math.round(metaRating)}
+            <span className="text-sm text-muted-foreground">/100</span>
+          </p>
+        )}
       </div>
       <table className="w-full text-sm">
         <thead>
@@ -81,7 +83,7 @@ export function MetaRatingBreakdown({
                 <span className="text-muted-foreground">★</span>
               </td>
               <td className="px-5 py-3 tabular-nums text-muted-foreground">
-                {r.rating_count > 0 ? r.rating_count.toLocaleString("en-US") : "—"}
+                {r.rating_count > 0 ? r.rating_count.toLocaleString("en-US") : null}
               </td>
               <td className="px-5 py-3 tabular-nums text-muted-foreground">
                 {Math.round(r.weight * 100)}%

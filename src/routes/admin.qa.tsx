@@ -177,7 +177,12 @@ function QaPage() {
                     {r.in_sitemap ? " · sitemap" : ""}
                     {r.can_publish ? "" : " · publish blocked"}
                   </td>
-                  <td className="p-2 text-muted-foreground">{r.missing.join(", ") || "—"}</td>
+                  <td className="p-2 text-muted-foreground">
+                    {r.missing.join(", ") || "—"}
+                    {r.hidden_from_lists.length > 0 && (
+                      <div className="mt-1 text-destructive">Hidden from lists: {r.hidden_from_lists.join(", ")}</div>
+                    )}
+                  </td>
                   <td className="p-2 text-destructive">{r.errors.join("; ") || "—"}</td>
                 </tr>
                 {/* Raw pool records, so a conflict can be traced to its source */}

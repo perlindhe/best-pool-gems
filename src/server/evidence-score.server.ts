@@ -12,6 +12,7 @@ import {
   MIN_RELEVANT_COMMENTS,
   summarizeComments,
   scoreGuestSentiment,
+  smoothedSentiment,
   scoreHeating,
   countPools,
   scorePoolCount,
@@ -32,6 +33,7 @@ import {
   type EvidencePool,
   type ExternalMention,
   type EvidenceVerificationStatus,
+  type ConfidenceLevel,
 } from "@/lib/evidence-score";
 
 export { EVIDENCE_TEST_GROUP, isEvidenceTestHotel } from "@/lib/evidence-score";
@@ -173,7 +175,7 @@ async function classifyComments(
     "You classify guest comments about a hotel. For EACH item decide: " +
     "relevance = 'pool' only when the text says something about the swimming pool, pool area, pool deck, pool bar, pool view or the swimming experience; " +
     "'not_pool' when it is about the hotel in general; 'unclear' when you cannot tell. " +
-    "sentiment = positive | neutral | negative about the POOL specifically, or 'unclear'/'irrelevant' when relevance is not 'pool'. " +
+    "sentiment = positive | mixed (both praise and criticism) | negative | neutral (factual, no opinion) about the POOL specifically, or 'unclear'/'irrelevant' when relevance is not 'pool'. " +
     "is_owner_content = true when the text reads as hotel marketing copy or an official description rather than a guest's own words. " +
     "Never guess: prefer 'unclear' over a made-up judgement. Return one object per input idx.";
 
@@ -211,7 +213,7 @@ async function classifyComments(
                     relevance: { type: "string", enum: ["pool", "not_pool", "unclear"] },
                     sentiment: {
                       type: "string",
-                      enum: ["positive", "neutral", "negative", "unclear", "irrelevant"],
+                      enum: ["positive", "mixed", "neutral", "negative", "unclear", "irrelevant"],
                     },
                     is_owner_content: { type: "boolean" },
                   },
@@ -408,6 +410,7 @@ export type EvidenceReport = {
     total: number;
     relevant: number;
     positive: number;
+    mixed: number;
     neutral: number;
     negative: number;
     duplicatesRemoved: number;
@@ -430,7 +433,7 @@ export type EvidenceReport = {
   };
   totalPoints: number | null;
   scoreOutOfTen: number | null;
-  confidenceLevel: "low" | "medium" | "high";
+  confidenceLevel: ConfidenceLevel;
   verificationStatus: EvidenceVerificationStatus;
   qaErrors: string[];
   blockingReasons: string[];
@@ -494,10 +497,8 @@ export async function buildEvidenceReport(hotelId: string): Promise<EvidenceRepo
 
   const breakdown = summarizeComments(comments);
   const guestSentimentPoints = scoreGuestSentiment(breakdown);
-  const adjustedPositiveRatio =
-    breakdown.relevant >= MIN_RELEVANT_COMMENTS
-      ? Math.round(((breakdown.positive + 3.5) / (breakdown.relevant + 5)) * 1000) / 1000
-      : null;
+  const smoothed = smoothedSentiment(breakdown);
+  const adjustedPositiveRatio = smoothed == null ? null : Math.round(smoothed * 1000) / 1000;
 
   const heatingCategory = deriveHeatingCategory(pools);
   const heatingPoints = scoreHeating(heatingCategory);
@@ -539,7 +540,10 @@ export async function buildEvidenceReport(hotelId: string): Promise<EvidenceRepo
     poolSizePoints,
     externalRecognitionPoints,
   };
-  const total = calculateTotal(factors);
+  const countsForTotal = countPools(
+    pools.map((p) => ({ id: p.id, name: p.pool_name, category: toEvidenceCategory(p.pool_category), areaSqm: p.area_sqm, lengthMetres: p.length_metres, sizeVerified: p.size_verified ?? false })),
+  );
+  const total = calculateTotal(factors, { confirmedSharedPools: countsForTotal.sharedSwimmingPoolCount });
 
   const hasOfficialSource = Boolean(hotel.official_url || hotel.primary_source_url);
   const independentSourceCount = [hotel.secondary_source_url].filter(Boolean).length +
@@ -551,16 +555,9 @@ export async function buildEvidenceReport(hotelId: string): Promise<EvidenceRepo
   const hasConflicts = heatingCategory === "conflicting" || hotel.qa_blocked === true;
 
   const confidenceLevel = calculateConfidence({
-    hasOfficialSource,
-    independentSourceCount,
-    relevantComments: breakdown.relevant,
-    recentShare: breakdown.recentShare,
-    heatingConfirmed,
-    poolCountConfirmed,
-    sizeConfirmed,
-    hasConflicts,
-    allFactorsNumeric: total.factorsUsed === total.factorsTotal,
-    requiredFactorsNumeric: total.totalPoints != null,
+    factorsUsed: total.factorsUsed,
+    classifiedComments: breakdown.relevant,
+    hasScore: total.totalPoints != null,
   });
 
   const approvedBy = existing?.approved_by ?? null;
@@ -619,6 +616,7 @@ export async function buildEvidenceReport(hotelId: string): Promise<EvidenceRepo
       total: comments.length,
       relevant: breakdown.relevant,
       positive: breakdown.positive,
+      mixed: breakdown.mixed,
       neutral: breakdown.neutral,
       negative: breakdown.negative,
       duplicatesRemoved: breakdown.duplicatesRemoved,

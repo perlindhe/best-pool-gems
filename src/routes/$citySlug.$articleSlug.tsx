@@ -11,7 +11,7 @@ import { GuideMeta } from "@/components/GuideMeta";
 import { AlsoConsidered } from "@/components/AlsoConsidered";
 import { HotelCard } from "@/components/HotelCard";
 import { listCityHotelsFn, type CityHotel } from "@/lib/city-hub.functions";
-import { calculatePoolScore } from "@/lib/hotel-status";
+import { poolScoreValue } from "@/lib/hotel-status";
 
 export const Route = createFileRoute("/$citySlug/$articleSlug")({
   loader: async ({ params }) => {
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/$citySlug/$articleSlug")({
         hotels: [] as CityHotel[],
       }));
       const topHotels = [...hotels]
-        .sort((a, b) => (calculatePoolScore(b) ?? -1) - (calculatePoolScore(a) ?? -1))
+        .sort((a, b) => (poolScoreValue(b) ?? -1) - (poolScoreValue(a) ?? -1))
         .slice(0, 5);
       return { kind: "guide" as const, guide, content, topHotels };
     }

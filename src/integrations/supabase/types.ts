@@ -1179,7 +1179,10 @@ export type Database = {
           pool_count: number | null
           pool_facts: Json | null
           pool_opening_hours: string | null
+          pool_review_count: number | null
           pool_score_0_10: number | null
+          pool_score_approved: boolean | null
+          pool_score_confidence: string | null
           pool_score_updated_at: string | null
           pool_setting: string | null
           pool_size: string | null
@@ -1191,6 +1194,11 @@ export type Database = {
           price_from_eur: number | null
           primary_source_url: string | null
           private_pool_count: number | null
+          ps_heating_points: number | null
+          ps_pool_count_points: number | null
+          ps_pool_size_points: number | null
+          ps_recognition_points: number | null
+          ps_sentiment_points: number | null
           qa_blocked: boolean | null
           qa_blocked_reasons: Json | null
           qa_checked_at: string | null

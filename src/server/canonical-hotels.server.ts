@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getApprovedEvidenceSlugs, passesEvidenceGate } from "@/server/evidence-gate.server";
-import { validateHotelForPublication, type StatusHotel } from "@/lib/hotel-status";
+import { validateHotelForPublication, canDisplayHotel, isMainRankingHotel, isPreliminaryHotel, poolScoreValue, type StatusHotel } from "@/lib/hotel-status";
 
 /**
  * The single place that reads canonical hotel + score data.
@@ -9,7 +9,7 @@ import { validateHotelForPublication, type StatusHotel } from "@/lib/hotel-statu
  */
 
 export const CANONICAL_SELECT =
-  "id, slug, name, city, city_slug, country, neighborhood, website_url, booking_url, official_url, affiliate_url, cover_image_url, rank_position, pool_score_0_10, pool_components, best_time, pool_type, pool_facts, editorial_notes, pool_score_updated_at, meta_rating_0_100, confidence_0_100, sources_used, meta_computed_at, has_pool, pool_verified_at, hotel_status, previous_names, canonical_hotel_id, verification_status, verification_method, verification_sources, fact_verification, last_verified_date, pool_count, shared_pool_count, spa_pool_count, kids_pool_count, private_pool_count, jacuzzi_count, documented_pool_areas, pool_status, ranking_eligible, score_version, score_updated_at, indoor, outdoor, infinity, saltwater, adults_only, children_allowed, pool_view, rooftop, heated_state, season_state, season, beachfront, family_friendly, distance_to_beach_m, pool_size, view_type, pool_setting, tags, why_included, why_not_higher, price_from_eur, editorial_status, verified_by, verification_notes, primary_source_url, secondary_source_url, pool_opening_hours, day_pass_available, guest_only, best_time_to_visit, qa_blocked";
+  "id, slug, name, city, city_slug, country, neighborhood, website_url, booking_url, official_url, affiliate_url, cover_image_url, rank_position, pool_score_0_10, pool_score_approved, pool_score_confidence, ps_sentiment_points, ps_heating_points, ps_pool_count_points, ps_pool_size_points, ps_recognition_points, pool_review_count, pool_components, best_time, pool_type, pool_facts, editorial_notes, pool_score_updated_at, meta_rating_0_100, confidence_0_100, sources_used, meta_computed_at, has_pool, pool_verified_at, hotel_status, previous_names, canonical_hotel_id, verification_status, verification_method, verification_sources, fact_verification, last_verified_date, pool_count, shared_pool_count, spa_pool_count, kids_pool_count, private_pool_count, jacuzzi_count, documented_pool_areas, pool_status, ranking_eligible, score_version, score_updated_at, indoor, outdoor, infinity, saltwater, adults_only, children_allowed, pool_view, rooftop, heated_state, season_state, season, beachfront, family_friendly, distance_to_beach_m, pool_size, view_type, pool_setting, tags, why_included, why_not_higher, price_from_eur, editorial_status, verified_by, verification_notes, primary_source_url, secondary_source_url, pool_opening_hours, day_pass_available, guest_only, best_time_to_visit, qa_blocked";
 
 export type VerificationState = "verified" | "partially_verified" | "research_pending";
 
@@ -95,7 +95,28 @@ export type CanonicalHotel = {
   guest_only: boolean | null;
   best_time_to_visit: string | null;
   qa_blocked: boolean | null;
+  photo_urls?: string[];
+  pool_score_approved?: boolean | null;
+  pool_score_confidence?: string | null;
+  ps_sentiment_points?: number | null;
+  ps_heating_points?: number | null;
+  ps_pool_count_points?: number | null;
+  ps_pool_size_points?: number | null;
+  ps_recognition_points?: number | null;
+  pool_review_count?: number | null;
 };
+
+/**
+ * Public lists only show complete hotel cards (canDisplayHotel). Hidden
+ * hotels stay in the database and are logged so they can be fixed.
+ */
+export function onlyDisplayable<T extends CanonicalHotel>(rows: T[]): T[] {
+  return rows.filter((r) => {
+    const { canDisplay, missingFields } = canDisplayHotel(r);
+    if (!canDisplay) console.info(`[display-gate] hidden ${r.slug}: ${missingFields.join(", ")}`);
+    return canDisplay;
+  });
+}
 
 /**
  * One rule for "this profile is finished": verified, published, not blocked by
@@ -157,10 +178,19 @@ export type HotelFilters = {
   offset?: number;
 };
 
+/** Main ranking (high/medium) first, then preliminary, then pending. */
+function tier(h: CanonicalHotel): number {
+  if (isMainRankingHotel(h)) return 0;
+  if (isPreliminaryHotel(h)) return 1;
+  return 2;
+}
+
 function sortHotels(rows: CanonicalHotel[]) {
   return rows.sort((a, b) => {
-    const ap = a.pool_score_0_10 ?? -1;
-    const bp = b.pool_score_0_10 ?? -1;
+    const t = tier(a) - tier(b);
+    if (t !== 0) return t;
+    const ap = poolScoreValue(a) ?? -1;
+    const bp = poolScoreValue(b) ?? -1;
     if (bp !== ap) return bp - ap;
     const am = a.meta_rating_0_100 ?? -1;
     const bm = b.meta_rating_0_100 ?? -1;
@@ -171,9 +201,10 @@ function sortHotels(rows: CanonicalHotel[]) {
 
 export async function attachHeroPhotos<T extends { id: string; cover_image_url: string | null }>(
   rows: T[],
-): Promise<Array<T & { hero_photo_url: string | null }>> {
+): Promise<Array<T & { hero_photo_url: string | null; photo_urls: string[] }>> {
   const ids = rows.map((r) => r.id);
   const heroByHotel = new Map<string, string>();
+  const allByHotel = new Map<string, string[]>();
   if (ids.length > 0) {
     const { data: photos } = await supabaseAdmin
       .from("hotel_photos")
@@ -185,11 +216,16 @@ export async function attachHeroPhotos<T extends { id: string; cover_image_url: 
     for (const p of photos ?? []) {
       const hid = p.hotel_id as string;
       if (!heroByHotel.has(hid)) heroByHotel.set(hid, p.url as string);
+      const list = allByHotel.get(hid) ?? [];
+      list.push(p.url as string);
+      allByHotel.set(hid, list);
     }
   }
   return rows.map((r) => ({
     ...r,
     hero_photo_url: heroByHotel.get(r.id) ?? r.cover_image_url ?? null,
+    // Approved fallbacks, tried in order when the first image fails to load.
+    photo_urls: [...(allByHotel.get(r.id) ?? []), ...(r.cover_image_url ? [r.cover_image_url] : [])],
   }));
 }
 
@@ -231,20 +267,20 @@ export async function listCanonicalHotels(filters: HotelFilters = {}) {
     .order("meta_rating_0_100", { ascending: false, nullsFirst: false })
     .order("name", { ascending: true });
 
-  if (typeof filters.limit === "number") {
-    const from = filters.offset ?? 0;
-    q = q.range(from, from + filters.limit - 1);
-  }
-
-  const { data, error, count } = await q;
+  // Paginate after the display gate and tier sort so numbered places and
+  // totals stay correct across pages.
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
 
   const all = (data ?? []) as unknown as CanonicalHotel[];
   // Evidence-based Pool Score test group: no approved score, no ranking place.
   const approved = await getApprovedEvidenceSlugs();
   const rows = all.filter((r) => passesEvidenceGate(r.slug, approved));
-  const withPhotos = await attachHeroPhotos(rows);
-  return { hotels: sortHotels(withPhotos as CanonicalHotel[]), total: rows.length };
+  const withPhotos = sortHotels(onlyDisplayable((await attachHeroPhotos(rows)) as CanonicalHotel[]));
+  const from = filters.offset ?? 0;
+  const page =
+    typeof filters.limit === "number" ? withPhotos.slice(from, from + filters.limit) : withPhotos;
+  return { hotels: page, total: withPhotos.length };
 }
 
 /** Single canonical hotel by slug. Follows renames to the canonical record. */
@@ -343,7 +379,7 @@ export async function getCityHubSummary(citySlug: string): Promise<CityHubSummar
   const { data, error } = await supabaseAdmin
     .from("public_hotels_view")
     .select(
-      "id, pool_score_0_10, verification_status, editorial_status, qa_blocked, last_verified_date, rooftop, infinity, heated_state, season_state, indoor, outdoor, beachfront, adults_only, family_friendly, saltwater",
+      "id, pool_score_0_10, pool_score_approved, pool_score_confidence, ps_sentiment_points, ps_heating_points, ps_pool_count_points, ps_pool_size_points, ps_recognition_points, pool_review_count, verification_status, editorial_status, qa_blocked, last_verified_date, rooftop, infinity, heated_state, season_state, indoor, outdoor, beachfront, adults_only, family_friendly, saltwater",
     )
     .eq("city_slug", citySlug);
   if (error) throw new Error(error.message);
@@ -394,6 +430,6 @@ export async function listCityHotels(citySlug: string) {
   const all = (data ?? []) as unknown as CanonicalHotel[];
   const approved = await getApprovedEvidenceSlugs();
   const rows = all.filter((r) => passesEvidenceGate(r.slug, approved));
-  const withPhotos = await attachHeroPhotos(rows);
-  return { hotels: sortHotels(withPhotos as CanonicalHotel[]), total: rows.length };
+  const withPhotos = onlyDisplayable((await attachHeroPhotos(rows)) as CanonicalHotel[]);
+  return { hotels: sortHotels(withPhotos), total: withPhotos.length };
 }

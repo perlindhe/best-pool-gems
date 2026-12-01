@@ -2,8 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { formatVerifiedDate, publicReviewer } from "@/lib/reviewer";
 import {
   FACTOR_LABELS,
-  SCORE_PENDING_CONFIDENCE,
-  SCORE_PENDING_DATA,
   formatPoints,
   type ConfidenceLevel,
 } from "@/lib/evidence-score";
@@ -25,7 +23,8 @@ export type EvidenceScoreView = {
 const CONFIDENCE_COPY: Record<ConfidenceLevel, string> = {
   high: "High",
   medium: "Medium",
-  low: "Low",
+  limited: "Limited",
+  pending: "Pending",
 };
 
 function formatDate(value?: string | null) {
@@ -49,8 +48,9 @@ export function EvidenceScorePanel({
   const approved = Boolean(record?.approved_by && record?.approved_at);
   const total = record?.total_points ?? null;
   const outOfTen = record?.score_out_of_ten ?? null;
-  const confidence = record?.confidence_level ?? "low";
-  const published = approved && total != null && outOfTen != null && confidence !== "low";
+  const confidence = record?.confidence_level ?? "pending";
+  const published =
+    approved && total != null && outOfTen != null && confidence !== "pending";
 
   const values: Record<string, number | null> = {
     guestSentimentPoints: record?.guest_sentiment_points ?? null,
@@ -65,7 +65,7 @@ export function EvidenceScorePanel({
   return (
     <div
       data-derived="evidence-score"
-      data-score-version={record?.score_version ?? "evidence-v2"}
+      data-score-version={record?.score_version ?? "evidence-v3"}
       className="rounded-lg border border-border/60 bg-surface/40"
     >
       <div className="flex items-baseline justify-between gap-4 border-b border-border/60 px-5 py-4">
@@ -87,12 +87,13 @@ export function EvidenceScorePanel({
               </span>
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground" data-evidence-factors>
-              Based on {factorsUsed} of {factorsTotal} factors
+              {confidence === "high" ? "High" : confidence === "medium" ? "Medium" : "Limited"} confidence · Based on {factorsUsed} of {factorsTotal} factors
             </p>
           </div>
         ) : (
           <p className="max-w-[16rem] text-right text-xs text-muted-foreground" data-evidence-pending>
-            {confidence === "low" && total != null ? SCORE_PENDING_CONFIDENCE : SCORE_PENDING_DATA}
+            <span className="block font-medium text-foreground">Pool Score pending</span>
+            More pool-specific information is needed.
           </p>
         )}
       </div>

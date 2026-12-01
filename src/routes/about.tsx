@@ -99,6 +99,41 @@ function AboutPage() {
             * Required — without it no score is published. Model version {POOL_SCORE_VERSION}; each hotel page shows when its score was last recalculated.
           </p>
 
+          <h3 className="font-display text-2xl tracking-wide text-foreground">How the score is calculated</h3>
+          <ul className="list-disc space-y-3 pl-6 text-base">
+            <li>
+              <strong className="text-foreground">Proportional:</strong> we add the points of the
+              factors we could check and divide by the maximum of those same factors, then multiply
+              by 10. Example: 58 of 90 available points gives 6.4.
+            </li>
+            <li>
+              <strong className="text-foreground">Missing is not zero:</strong> a factor we could not
+              check is left out of both sums. A factor we did check and that scored nothing (for
+              example a pool confirmed as unheated) counts as 0.
+            </li>
+            <li>
+              <strong className="text-foreground">Guest pool comments:</strong> only comments about
+              the pool count. Positive = 1, mixed = 0.5, critical = 0; neutral comments are ignored.
+              The share is smoothed as (positive + 7) ÷ (comments + 10), so a handful of reviews
+              cannot swing a score to either extreme.
+            </li>
+            <li>
+              <strong className="text-foreground">Minimum for a score:</strong> at least 3 of 5
+              factors, including guest comments, at least 3 pool-specific comments and at least one
+              confirmed shared pool. Otherwise the hotel shows “Pool Score pending”.
+            </li>
+            <li>
+              <strong className="text-foreground">Confidence:</strong> High = 5 of 5 factors and 15+
+              pool comments. Medium = 4+ factors and 8+ comments. Limited = 3+ factors and 3+
+              comments.
+            </li>
+            <li>
+              <strong className="text-foreground">Ranking:</strong> only High and Medium confidence
+              hotels get a numbered place. Limited scores appear separately as Preliminary Pool
+              Scores.
+            </li>
+          </ul>
+
           <h3 className="font-display text-2xl tracking-wide text-foreground">
             Pool Score vs. Meta Rating
           </h3>

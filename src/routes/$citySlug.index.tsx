@@ -7,7 +7,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HotelCard } from "@/components/HotelCard";
 import { getCityHubSummaryFn, listCityHotelsFn, type CityHotel } from "@/lib/city-hub.functions";
-import { calculatePoolScore } from "@/lib/hotel-status";
+import { poolScoreValue } from "@/lib/hotel-status";
 import { listCollectionHotels } from "@/lib/collections.functions";
 
 const PAGE_SIZE = 10;
@@ -193,13 +193,13 @@ function CityHub() {
                 { label: "Verified profiles", value: `${summary.verified}/${summary.total}` },
                 {
                   label: "Average Pool Score",
-                  value: summary.avgScore != null ? summary.avgScore.toFixed(1) : "—",
+                  value: summary.avgScore != null ? summary.avgScore.toFixed(1) : null,
                 },
                 {
                   label: "Highest score",
-                  value: summary.topScore != null ? summary.topScore.toFixed(1) : "—",
+                  value: summary.topScore != null ? summary.topScore.toFixed(1) : null,
                 },
-              ].map((s) => (
+              ].filter((s): s is { label: string; value: string } => s.value != null).map((s) => (
                 <div key={s.label} className="rounded-lg border border-border/60 bg-background/60 p-5">
                   <dt className="text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
                     {s.label}
@@ -386,9 +386,11 @@ function CityHub() {
                             <Link to="/hotels/$slug" params={{ slug: h.slug }} className="font-display text-lg tracking-wide text-foreground hover:text-primary">{h.name}</Link>
                             <p className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground">{[h.neighborhood, h.pool_type].filter(Boolean).join(" · ")}</p>
                           </div>
-                          <span className="font-mono text-sm text-primary">
-                            {calculatePoolScore(h)?.toFixed(1) ?? "—"}
-                          </span>
+                          {poolScoreValue(h) != null && (
+                            <span className="font-mono text-sm text-primary">
+                              {poolScoreValue(h)!.toFixed(1)}
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ol>
@@ -431,9 +433,11 @@ function CityHub() {
                     {list.slice(0, 3).map((h) => (
                       <li key={h.id} className="flex justify-between gap-2">
                         <span className="truncate text-foreground/80">{h.name}</span>
-                        <span className="font-mono text-xs text-primary">
-                          {calculatePoolScore(h)?.toFixed(1) ?? "—"}
-                        </span>
+                        {poolScoreValue(h) != null && (
+                          <span className="font-mono text-xs text-primary">
+                            {poolScoreValue(h)!.toFixed(1)}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>

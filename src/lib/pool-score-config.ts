@@ -12,7 +12,7 @@ export type PoolScoreFactorKey =
   | "externalRecognitionPoints";
 
 export const POOL_SCORE_NAME = "Pool Score";
-export const POOL_SCORE_VERSION = "evidence-v2";
+export const POOL_SCORE_VERSION = "evidence-v3";
 export const POOL_SCORE_MAX_POINTS = 100;
 export const POOL_SCORE_SCALE = 10;
 
@@ -25,7 +25,7 @@ export const POOL_SCORE_CRITERIA: Array<{
 }> = [
   { key: "guestSentimentPoints", label: "Guest pool sentiment", max: 40, required: true, hint: "How guests describe the pool itself, across deduplicated reviews." },
   { key: "heatingPoints", label: "Heating", max: 15, required: false, hint: "Whether the shared swimming pool is heated, and for how much of the year." },
-  { key: "poolCountPoints", label: "Number of pools", max: 15, required: true, hint: "Shared swimming pools count first; spa, children's and private pools add little." },
+  { key: "poolCountPoints", label: "Number of pools", max: 15, required: false, hint: "Shared swimming pools count first; spa, children's and private pools add little." },
   { key: "poolSizePoints", label: "Pool size", max: 20, required: false, hint: "The largest shared pool guests can use, measured in area or length." },
   { key: "externalRecognitionPoints", label: "Independent recognition", max: 10, required: false, hint: "Positive, independently published articles about the pool." },
 ];

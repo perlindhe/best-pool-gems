@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { PoolFactsTable } from "@/components/PoolFactsTable";
 import { VerificationBadge } from "@/components/VerificationBadge";
 import { CheckAvailability } from "@/components/BookingCTA";
-import { calculatePoolScore } from "@/lib/hotel-status";
+import { poolScoreValue } from "@/lib/hotel-status";
 import type { RankedHotel } from "@/lib/rankings.functions";
 import type { PoolTheme } from "@/lib/pool-themes";
 
@@ -48,7 +48,7 @@ export function ThemeCollection({
           </p>
         ) : (
           hotels.map((h, i) => {
-            const score = calculatePoolScore(h);
+            const score = poolScoreValue(h);
             return (
               <article
                 key={h.id}

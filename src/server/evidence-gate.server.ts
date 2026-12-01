@@ -28,7 +28,8 @@ export async function getApprovedEvidenceSlugs(): Promise<Set<string>> {
       s.approved_at &&
       s.score_out_of_ten != null &&
       s.total_points != null &&
-      s.confidence_level !== "low"
+      s.confidence_level !== "low" &&
+      s.confidence_level !== "pending"
     )
       approvedIds.add(s.hotel_id);
   }

@@ -35,7 +35,8 @@ export function isEvidenceTestHotel(slug?: string | null): boolean {
 import { POOL_SCORE_VERSION, POOL_SCORE_CRITERIA } from "@/lib/pool-score-config";
 export const SCORE_VERSION = POOL_SCORE_VERSION;
 
-export type ConfidenceLevel = "low" | "medium" | "high";
+/** pending = no score; limited = preliminary score; medium/high = ranked. */
+export type ConfidenceLevel = "pending" | "limited" | "medium" | "high";
 
 export type EvidenceVerificationStatus =
   | "research_pending"
@@ -70,6 +71,7 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 export type PoolCommentSentiment =
   | "positive"
+  | "mixed"
   | "neutral"
   | "negative"
   | "unclear"
@@ -116,6 +118,7 @@ export function commentHash(text: string): string {
 
 export type SentimentBreakdown = {
   positive: number;
+  mixed: number;
   neutral: number;
   negative: number;
   relevant: number;
@@ -170,13 +173,15 @@ export function summarizeComments(
     usable.push(c);
   }
 
+  // Classified = positive (1), mixed (0.5), critical (0). Neutral never counts.
+  const neutral = usable.filter((c) => c.sentiment === "neutral").length;
   const counted = usable.filter(
-    (c) => c.sentiment === "positive" || c.sentiment === "neutral" || c.sentiment === "negative",
+    (c) => c.sentiment === "positive" || c.sentiment === "mixed" || c.sentiment === "negative",
   );
   const positive = counted.filter((c) => c.sentiment === "positive").length;
-  const neutral = counted.filter((c) => c.sentiment === "neutral").length;
+  const mixed = counted.filter((c) => c.sentiment === "mixed").length;
   const negative = counted.filter((c) => c.sentiment === "negative").length;
-  const relevant = positive + neutral + negative;
+  const relevant = positive + mixed + negative;
 
   const recent = counted.filter((c) => {
     if (!c.publishedAt) return false;
@@ -186,6 +191,7 @@ export function summarizeComments(
 
   return {
     positive,
+    mixed,
     neutral,
     negative,
     relevant,
@@ -197,13 +203,25 @@ export function summarizeComments(
   };
 }
 
-/** Bayesian-smoothed positive share, scaled to 40 points. Null under 3 comments. */
-export function scoreGuestSentiment(
-  breakdown: Pick<SentimentBreakdown, "positive" | "relevant">,
+/** Smoothing prior: (weightedPositive + 7) / (classified + 10). */
+export const SENTIMENT_PRIOR_POSITIVE = 7;
+export const SENTIMENT_PRIOR_COUNT = 10;
+
+/** Smoothed positive share (0–1). Null under three classified comments. */
+export function smoothedSentiment(
+  b: { positive: number; mixed?: number; relevant: number },
 ): number | null {
-  if (breakdown.relevant < MIN_RELEVANT_COMMENTS) return null;
-  const adjusted = (breakdown.positive + 3.5) / (breakdown.relevant + 5);
-  return round1(clamp(adjusted * 40, 0, 40));
+  if (b.relevant < MIN_RELEVANT_COMMENTS) return null;
+  const weighted = b.positive + (b.mixed ?? 0) * 0.5;
+  return (weighted + SENTIMENT_PRIOR_POSITIVE) / (b.relevant + SENTIMENT_PRIOR_COUNT);
+}
+
+/** Sentiment points out of 40 — unrounded. Null under three classified comments. */
+export function scoreGuestSentiment(
+  breakdown: { positive: number; mixed?: number; relevant: number },
+): number | null {
+  const s = smoothedSentiment(breakdown);
+  return s == null ? null : clamp(s * 40, 0, 40);
 }
 
 /* ------------------------------------------------------------------ */
@@ -450,8 +468,12 @@ function mentionKey(m: ExternalMention): string {
     .replace(/\/$/, "");
 }
 
-/** Zero is a valid verified result and never blocks the score. */
-export function scoreExternalRecognition(mentions: ExternalMention[]): number {
+/**
+ * Null when no article has been reviewed (missing, not zero). Once articles
+ * have been reviewed, zero positive pool mentions is a real 0 of 10.
+ */
+export function scoreExternalRecognition(mentions: ExternalMention[]): number | null {
+  if (mentions.length === 0) return null;
   const seen = new Set<string>();
   let total = 0;
   for (const m of mentions) {
@@ -486,28 +508,29 @@ export type ConfidenceInput = {
   requiredFactorsNumeric?: boolean;
 };
 
-export function calculateConfidence(input: ConfidenceInput): ConfidenceLevel {
-  if (
-    input.hasOfficialSource &&
-    input.independentSourceCount >= 1 &&
-    input.relevantComments >= 20 &&
-    input.heatingConfirmed &&
-    input.poolCountConfirmed &&
-    input.sizeConfirmed &&
-    !input.hasConflicts &&
-    input.recentShare >= 0.75
-  ) {
-    return "high";
-  }
-  if (
-    input.hasOfficialSource &&
-    input.relevantComments >= MIN_RELEVANT_COMMENTS &&
-    (input.requiredFactorsNumeric ?? input.allFactorsNumeric) &&
-    !input.hasConflicts
-  ) {
-    return "medium";
-  }
-  return "low";
+export const MIN_SCORE_FACTORS = 3;
+
+/**
+ * Confidence from two counts only, checked in order:
+ * high = 5/5 factors + 15 comments, medium = 4/5 + 8, limited = 3/5 + 3.
+ */
+export function calculateConfidence(input: {
+  factorsUsed: number;
+  classifiedComments: number;
+  hasScore?: boolean;
+}): ConfidenceLevel {
+  if (input.hasScore === false) return "pending";
+  const f = input.factorsUsed;
+  const c = input.classifiedComments;
+  if (f >= 5 && c >= 15) return "high";
+  if (f >= 4 && c >= 8) return "medium";
+  if (f >= MIN_SCORE_FACTORS && c >= MIN_RELEVANT_COMMENTS) return "limited";
+  return "pending";
+}
+
+/** Only high and medium confidence scores get a numbered ranking place. */
+export function isRankedConfidence(c: string | null | undefined): boolean {
+  return c === "high" || c === "medium";
 }
 
 /* ------------------------------------------------------------------ */
@@ -531,6 +554,8 @@ export type EvidenceTotal = {
   factorsTotal: number;
   /** The maximum points the confirmed factors could have scored. */
   maxAvailable: number;
+  /** Points earned by the confirmed factors (unrounded). */
+  earnedPoints: number;
   /** Human-readable names of the factors that are still unconfirmed. */
   missingFactors: string[];
 };
@@ -555,39 +580,48 @@ const MISSING_COPY: Record<keyof EvidenceFactors, string> = {
  */
 export const REQUIRED_FACTORS: Array<keyof EvidenceFactors> = POOL_SCORE_CRITERIA.filter((c) => c.required).map((c) => c.key);
 
-export function calculateTotal(f: EvidenceFactors): EvidenceTotal {
+export function calculateTotal(
+  f: EvidenceFactors,
+  opts: { confirmedSharedPools?: number } = {},
+): EvidenceTotal {
   const factorsTotal = FACTOR_LABELS.length;
-  const missingFactors = FACTOR_LABELS.filter(({ key }) => f[key] == null).map(
-    ({ label }) => label,
-  );
-  const blockingReasons = REQUIRED_FACTORS.filter((key) => f[key] == null).map(
+  const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+  const missingFactors = FACTOR_LABELS.filter(({ key }) => !isNum(f[key])).map(({ label }) => label);
+  const confirmed = FACTOR_LABELS.filter(({ key }) => isNum(f[key]));
+  const blockingReasons = REQUIRED_FACTORS.filter((key) => !isNum(f[key])).map(
     (key) => MISSING_COPY[key],
   );
-  const confirmed = FACTOR_LABELS.filter(({ key }) => f[key] != null);
+  if (confirmed.length < MIN_SCORE_FACTORS)
+    blockingReasons.push(`Fewer than ${MIN_SCORE_FACTORS} of ${factorsTotal} factors confirmed`);
+  if (opts.confirmedSharedPools != null && opts.confirmedSharedPools < 1)
+    blockingReasons.push("No confirmed shared pool");
 
-  if (blockingReasons.length || confirmed.length === 0) {
+  const earned = confirmed.reduce((sum, { key }) => sum + (f[key] as number), 0);
+  const maxAvailable = confirmed.reduce((sum, { max }) => sum + max, 0);
+
+  if (blockingReasons.length || maxAvailable === 0) {
     return {
       totalPoints: null,
       scoreOutOfTen: null,
       blockingReasons: blockingReasons.length ? blockingReasons : [MISSING_COPY.guestSentimentPoints],
       factorsUsed: confirmed.length,
       factorsTotal,
-      maxAvailable: 0,
+      maxAvailable,
+      earnedPoints: earned,
       missingFactors,
     };
   }
 
-  const earned = confirmed.reduce((sum, { key }) => sum + (f[key] as number), 0);
-  const maxAvailable = confirmed.reduce((sum, { max }) => sum + max, 0);
-  const total = clamp((earned / maxAvailable) * 100, 0, 100);
-
+  // No intermediate rounding: only the final 0–10 score is rounded.
+  const ratio = clamp(earned / maxAvailable, 0, 1);
   return {
-    totalPoints: round1(total),
-    scoreOutOfTen: Math.round(total) / 10,
+    totalPoints: round1(ratio * 100),
+    scoreOutOfTen: round1(ratio * 10),
     blockingReasons: [],
     factorsUsed: confirmed.length,
     factorsTotal,
     maxAvailable,
+    earnedPoints: earned,
     missingFactors,
   };
 }
@@ -617,7 +651,7 @@ export type EvidenceGateInput = {
 export function canRank(g: EvidenceGateInput): boolean {
   return (
     g.verificationStatus === "fully_verified" &&
-    g.confidenceLevel !== "low" &&
+    isRankedConfidence(g.confidenceLevel) &&
     g.totalPoints !== null &&
     g.approvedBy !== null &&
     g.approvedAt !== null &&
@@ -666,7 +700,7 @@ export function evidenceQaErrors(q: QaInput): string[] {
   if (
     q.totalPoints != null &&
     q.scoreOutOfTen != null &&
-    Math.abs(q.scoreOutOfTen - Math.round(q.totalPoints) / 10) > 1e-9
+    Math.abs(q.scoreOutOfTen - q.totalPoints / 10) > 0.051
   )
     errors.push("The 0–10 score does not match the total points");
   return errors;
@@ -707,7 +741,7 @@ export function autoApprovalBlockers(input: AutoApprovalInput): string[] {
   const reasons: string[] = [];
   for (const e of input.qaErrors) if (e !== "No editorial approval") reasons.push(e);
   reasons.push(...input.blockingReasons);
-  if (input.confidenceLevel === "low") reasons.push("Confidence too low for automatic approval");
+  if (input.confidenceLevel === "pending") reasons.push("Confidence too low for automatic approval");
   if (input.totalPoints == null || input.scoreOutOfTen == null)
     reasons.push("No complete score");
   if (input.relevantComments < MIN_RELEVANT_COMMENTS)

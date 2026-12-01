@@ -6,7 +6,7 @@ import { PoolFactsTable } from "@/components/PoolFactsTable";
 import { CheckAvailability } from "@/components/BookingCTA";
 import { VerificationBadge } from "@/components/VerificationBadge";
 import { listRankedHotels, listRankingFacets, type RankedHotel } from "@/lib/rankings.functions";
-import { calculatePoolScore } from "@/lib/hotel-status";
+import { poolScoreValue, isMainRankingHotel, isPreliminaryHotel, calculatePoolScore, CONFIDENCE_LABEL, scoreBasisSentence } from "@/lib/hotel-status";
 
 const PAGE_SIZE = 24;
 
@@ -147,6 +147,9 @@ function RankingsPage() {
   const navigate = Route.useNavigate();
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const activeCount = Object.keys(search).filter((k) => k !== "page").length;
+
+  // Numbered places continue across pages; main-ranking hotels always sort first.
+  const mainBefore = (page - 1) * PAGE_SIZE;
 
   const setSearch = (next: Partial<Search>) =>
     navigate({ search: (prev) => ({ ...prev, ...next, page: undefined }) as Search });
@@ -313,11 +316,25 @@ function RankingsPage() {
             No hotels match these filters yet. Try removing one.
           </p>
         ) : (
-          hotels.map((h: RankedHotel, i: number) => (
-            <RankRow key={h.id} hotel={h} position={(page - 1) * PAGE_SIZE + i + 1} />
-          ))
+          <>
+            {hotels.filter((h) => isMainRankingHotel(h)).map((h: RankedHotel, i: number) => (
+              <RankRow key={h.id} hotel={h} position={mainBefore + i + 1} />
+            ))}
+          </>
         )}
       </section>
+
+      {hotels.some((h) => isPreliminaryHotel(h)) && (
+        <section className="mx-auto max-w-5xl space-y-4 px-6 pb-12">
+          <h2 className="font-display text-3xl tracking-wide">Preliminary Pool Scores</h2>
+          <p className="text-sm text-muted-foreground">
+            These hotels have a score based on at least 3 of 5 factors and 3 pool-specific reviews. They are not given a numbered place until we have more evidence.
+          </p>
+          {hotels.filter((h) => isPreliminaryHotel(h)).map((h: RankedHotel) => (
+            <RankRow key={h.id} hotel={h} position={null} />
+          ))}
+        </section>
+      )}
 
       {lastPage > 1 && (
         <nav className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 pb-24 text-xs uppercase tracking-[0.2em]">
@@ -354,9 +371,9 @@ function RankingsPage() {
   );
 }
 
-function RankRow({ hotel, position }: { hotel: RankedHotel; position: number }) {
-  // A score only shows when all five criteria are individually assessed.
-  const pool = calculatePoolScore(hotel);
+function RankRow({ hotel, position }: { hotel: RankedHotel; position: number | null }) {
+  const result = calculatePoolScore(hotel);
+  const pool = poolScoreValue(hotel);
   const meta = hotel.meta_rating_0_100;
   const sources = hotel.sources_used ?? [];
   const google = sources.find((s) => s.source === "google");
@@ -381,14 +398,12 @@ function RankRow({ hotel, position }: { hotel: RankedHotel; position: number }) 
             decoding="async"
             className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]"
           />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-aqua/30 text-xs uppercase tracking-[0.25em] text-muted-foreground">
-            No photo yet
+        ) : null}
+        {position != null && (
+          <div className="absolute left-4 top-4 flex h-14 w-14 items-center justify-center rounded-md bg-gradient-aqua font-display text-2xl text-primary-foreground shadow-glow md:h-16 md:w-16 md:text-3xl">
+            {position}
           </div>
         )}
-        <div className="absolute left-4 top-4 flex h-14 w-14 items-center justify-center rounded-md bg-gradient-aqua font-display text-2xl text-primary-foreground shadow-glow md:h-16 md:w-16 md:text-3xl">
-          {position}
-        </div>
         {pool != null && (
           <div className="absolute bottom-4 right-4 rounded-md bg-background/85 px-3 py-1.5 backdrop-blur">
             <span className="font-display text-2xl text-primary">{pool.toFixed(1)}</span>
@@ -440,6 +455,14 @@ function RankRow({ hotel, position }: { hotel: RankedHotel; position: number }) 
             </span>
           )}
         </div>
+
+        {pool != null && (
+          <p className="text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">{CONFIDENCE_LABEL[result.confidence]}</span>
+            {" · "}
+            {scoreBasisSentence(result)}
+          </p>
+        )}
 
         <VerificationBadge
           hotel={hotel}

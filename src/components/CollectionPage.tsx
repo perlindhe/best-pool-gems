@@ -5,7 +5,7 @@ import { VerificationBadge } from "@/components/VerificationBadge";
 import type { Collection } from "@/data/collections";
 import { CheckAvailability } from "@/components/BookingCTA";
 import { bookingUrlFor } from "@/lib/booking-url";
-import { calculatePoolScore, SCORE_PENDING_LABEL } from "@/lib/hotel-status";
+import { poolScoreValue, SCORE_PENDING_LABEL } from "@/lib/hotel-status";
 
 export type CollectionHotel = {
   id: string;
@@ -109,7 +109,7 @@ export function CollectionPage({
                         </Link>
                       </h3>
                       <span className="font-mono text-sm text-primary">
-                        {calculatePoolScore(h) != null ? `${calculatePoolScore(h)!.toFixed(1)} / 10` : SCORE_PENDING_LABEL}
+                        {poolScoreValue(h) != null ? `${poolScoreValue(h)!.toFixed(1)} / 10` : SCORE_PENDING_LABEL}
                       </span>
                     </div>
                     <p className="mt-1 text-xs uppercase tracking-[0.2em] text-muted-foreground">

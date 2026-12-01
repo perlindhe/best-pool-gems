@@ -177,7 +177,7 @@ function HotelDetailPage() {
     evidence?.approved_by &&
       evidence?.approved_at &&
       evidence?.score_out_of_ten != null &&
-      evidence.confidence_level !== "low",
+      evidence.confidence_level !== "pending",
   );
   const hasPool = hasConfirmedSwimmingPool(hotel);
   const noPool = status === "no_active_pool" || !hasPool;
@@ -342,16 +342,14 @@ function HotelDetailPage() {
       {/* Scores at-a-glance */}
       <section className="mx-auto max-w-6xl px-6 py-12">
         <div className="grid gap-4 rounded-lg border border-border/60 bg-surface/50 p-6 md:grid-cols-2 md:p-8">
-          <ScoreBlock
-            label="Meta rating — blended guest ratings"
-            value={
-              hotel.meta_rating_0_100 != null
-                ? Math.round(hotel.meta_rating_0_100).toString()
-                : "—"
-            }
-            suffix="/100"
-            big
-          />
+          {hotel.meta_rating_0_100 != null && (
+            <ScoreBlock
+              label="Meta rating — blended guest ratings"
+              value={Math.round(hotel.meta_rating_0_100).toString()}
+              suffix="/100"
+              big
+            />
+          )}
           <div className="flex flex-col justify-center gap-2 text-xs uppercase tracking-[0.18em]">
             {google && (
               <SourceBadge label="Google" rating={google.normalized} count={google.rating_count} />

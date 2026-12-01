@@ -13,6 +13,13 @@ import {
   toCanonicalComponents,
   hasIdenticalSubscores,
 } from "@/lib/scoring";
+import {
+  calculateTotal,
+  calculateConfidence,
+  isRankedConfidence,
+  MIN_RELEVANT_COMMENTS,
+  type ConfidenceLevel,
+} from "@/lib/evidence-score";
 
 export type HotelStatus =
   | "research_pending"
@@ -218,6 +225,15 @@ export function describePoolMix(counts: PoolCounts): string | null {
 /** The canonical record fields the central functions need. */
 export type StatusHotel = {
   slug?: string | null;
+  /** Approved Pool Score inputs (public_hotels_view, null unless approved). */
+  pool_score_approved?: boolean | null;
+  pool_score_confidence?: string | null;
+  ps_sentiment_points?: number | null;
+  ps_heating_points?: number | null;
+  ps_pool_count_points?: number | null;
+  ps_pool_size_points?: number | null;
+  ps_recognition_points?: number | null;
+  pool_review_count?: number | null;
   verification_status?: string | null;
   editorial_status?: string | null;
   qa_blocked?: boolean | null;
@@ -373,14 +389,174 @@ export function calculateVerificationStatus(h: StatusHotel, pools?: StatusPool[]
   return "fully_verified";
 }
 
+export type PoolScoreStatus = "published" | "pending";
+export type PoolScoreResult = {
+  score: number | null;
+  status: PoolScoreStatus;
+  confidence: ConfidenceLevel;
+  factorsUsed: number;
+  availableMaximumPoints: number;
+  earnedPoints: number;
+  reviewCount: number;
+};
+
+const num = (v: unknown): number | null => {
+  if (v == null || v === "") return null;
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
 /**
- * ONE Pool Score per hotel. Returns null whenever a number would be a guess.
+ * THE Pool Score function. Every page computes the score here, from the
+ * approved factor points in public_hotels_view, with the rules in
+ * src/lib/evidence-score.ts. Missing factors are left out, never zero.
  */
-export function calculatePoolScore(h: StatusHotel, _status?: HotelStatus): number | null {
-  // Single source of truth: public_hotels_view.pool_score_0_10 is the approved
-  // evidence score (pool_scores_evidence). Every page shows exactly this value.
-  const v = h.pool_score_0_10;
-  return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v * 10) / 10 : null;
+export function calculatePoolScore(h: StatusHotel): PoolScoreResult {
+  const reviewCount = num(h.pool_review_count) ?? 0;
+  const total = calculateTotal(
+    {
+      guestSentimentPoints: reviewCount >= MIN_RELEVANT_COMMENTS ? num(h.ps_sentiment_points) : null,
+      heatingPoints: num(h.ps_heating_points),
+      poolCountPoints: num(h.ps_pool_count_points),
+      poolSizePoints: num(h.ps_pool_size_points),
+      externalRecognitionPoints: num(h.ps_recognition_points),
+    },
+    { confirmedSharedPools: num(h.shared_pool_count) ?? 0 },
+  );
+  const confidence = calculateConfidence({
+    factorsUsed: total.factorsUsed,
+    classifiedComments: reviewCount,
+    hasScore: total.scoreOutOfTen != null,
+  });
+  const approved = h.pool_score_approved === true;
+  const published = approved && total.scoreOutOfTen != null && confidence !== "pending";
+  return {
+    score: published ? total.scoreOutOfTen : null,
+    status: published ? "published" : "pending",
+    confidence: published ? confidence : "pending",
+    factorsUsed: total.factorsUsed,
+    availableMaximumPoints: total.maxAvailable,
+    earnedPoints: total.earnedPoints,
+    reviewCount,
+  };
+}
+
+/** Shorthand: the numeric Pool Score, or null when pending. */
+export function poolScoreValue(h: StatusHotel): number | null {
+  return calculatePoolScore(h).score;
+}
+
+/** High/medium confidence: numbered ranking place. Limited: preliminary list. */
+export function isMainRankingHotel(h: StatusHotel): boolean {
+  const r = calculatePoolScore(h);
+  return r.score != null && isRankedConfidence(r.confidence);
+}
+export function isPreliminaryHotel(h: StatusHotel): boolean {
+  const r = calculatePoolScore(h);
+  return r.score != null && r.confidence === "limited";
+}
+
+export const CONFIDENCE_LABEL: Record<ConfidenceLevel, string> = {
+  high: "High confidence",
+  medium: "Medium confidence",
+  limited: "Limited confidence",
+  pending: "Pool Score pending",
+};
+
+/** "Based on 4 of 5 factors and 12 pool-specific reviews". */
+export function scoreBasisSentence(r: PoolScoreResult): string {
+  return `Based on ${r.factorsUsed} of 5 factors and ${r.reviewCount} pool-specific review${r.reviewCount === 1 ? "" : "s"}`;
+}
+
+export const SCORE_PENDING_TITLE = "Pool Score pending";
+export const SCORE_PENDING_SENTENCE = "More pool-specific information is needed.";
+
+/* ------------------------------------------------------------------ */
+/* Display gate for public hotel lists                                 */
+/* ------------------------------------------------------------------ */
+
+/** Values that mean "we do not know" — never shown, never scored as zero. */
+export function isMissingValue(v: unknown): boolean {
+  if (v == null) return true;
+  if (typeof v === "number") return !Number.isFinite(v);
+  if (typeof v === "string") {
+    const t = v.trim().toLowerCase();
+    return t === "" || t === "unknown" || t === "not verified" || t === "n/a" || t === "null" || t === "undefined" || t === "-" || t === "—";
+  }
+  if (Array.isArray(v)) return v.length === 0;
+  return false;
+}
+
+/** Problems that make a pool description unfit for a hotel card. */
+export function poolSummaryIssues(text: string | null | undefined): string[] {
+  const t = (text ?? "").trim();
+  const issues: string[] = [];
+  if (t.length < 30) issues.push("tooShort");
+  if (t.length > 180) issues.push("tooLong");
+  if (/\b(\w+)\s+\1\b/i.test(t)) issues.push("repeatedWord");
+  if (/,\s*,/.test(t)) issues.push("doubleComma");
+  if (/ {2,}/.test(t)) issues.push("doubleSpace");
+  if (t && !/[.!?…)"”]$/.test(t)) issues.push("unfinishedSentence");
+  return issues;
+}
+
+/**
+ * Card description: the longest run of whole sentences from the editorial
+ * text that fits in 180 characters. Null when no sentence fits.
+ */
+export function cardPoolSummary(h: { why_included?: string | null; editorial_notes?: string | null }): string | null {
+  const src = (h.why_included ?? h.editorial_notes ?? "").replace(/\s+/g, " ").trim();
+  if (!src) return null;
+  const sentences = src.match(/[^.!?]+[.!?]+["”)]?/g) ?? [src];
+  let out = "";
+  for (const raw of sentences) {
+    const next = (out + " " + raw.trim()).trim();
+    if (next.length > 180) break;
+    out = next;
+  }
+  return out || null;
+}
+
+type DisplayHotel = StatusHotel & {
+  name?: string | null;
+  city?: string | null;
+  city_slug?: string | null;
+  hero_photo_url?: string | null;
+  cover_image_url?: string | null;
+  photo_urls?: string[] | null;
+  why_included?: string | null;
+  editorial_notes?: string | null;
+  pool_size?: string | null;
+  pool_type?: string | null;
+  pool_opening_hours?: string | null;
+};
+
+/** Relevant pool facts we actually know (never counting unknowns). */
+export function knownPoolFactCount(h: DisplayHotel): number {
+  let n = 0;
+  if ((h.shared_pool_count ?? 0) > 0) n++;
+  if (h.heated_state === "heated" || h.heated_state === "not_heated") n++;
+  if (h.season_state && h.season_state !== "unknown") n++;
+  if (!isMissingValue(h.pool_size) && publicValue(h.pool_size) != null) n++;
+  if (!isMissingValue(h.pool_type) && publicValue(h.pool_type) != null) n++;
+  if (h.indoor === true || h.outdoor === true) n++;
+  if (!isMissingValue(h.pool_opening_hours)) n++;
+  return n;
+}
+
+export function canDisplayHotel(h: DisplayHotel): { canDisplay: boolean; missingFields: string[] } {
+  const missing: string[] = [];
+  if (isMissingValue(h.name)) missing.push("name");
+  if (isMissingValue(h.city) && isMissingValue(h.city_slug)) missing.push("destination");
+  const images = [h.hero_photo_url, ...(h.photo_urls ?? []), h.cover_image_url].filter(
+    (u): u is string => typeof u === "string" && /^https?:\/\//.test(u.trim()),
+  );
+  if (images.length === 0) missing.push("heroImage");
+  const summary = cardPoolSummary(h);
+  if (!summary || poolSummaryIssues(summary).length > 0) missing.push("poolSummary");
+  if ((h.shared_pool_count ?? 0) < 1) missing.push("sharedPool");
+  if (knownPoolFactCount(h) < 2) missing.push("poolFacts");
+  return { canDisplay: missing.length === 0, missingFields: missing };
 }
 
 export type PublicationResult = {
@@ -401,7 +577,7 @@ export function validateHotelForPublication(
   pools?: StatusPool[],
 ): PublicationResult {
   const status = calculateVerificationStatus(h, pools);
-  const score = calculatePoolScore(h, status);
+  const score = poolScoreValue(h);
   const missing = missingCoreFacts(h);
   const errors: string[] = [...detectConflicts(h, pools)];
   const warnings: string[] = [];
@@ -479,7 +655,7 @@ export const STATUS_COPY: Record<HotelStatus, { label: string; sentence: string 
   },
 };
 
-export const SCORE_PENDING_LABEL = "Pool Score pending editorial review";
+export const SCORE_PENDING_LABEL = "Pool Score pending";
 
 /** The summary heating state (from the pool records) mapped to the one status. */
 export function heatingStatusFromState(state?: string | null): HeatingStatus {

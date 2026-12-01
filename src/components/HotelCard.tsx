@@ -3,7 +3,8 @@ import { bookingUrlFor } from "@/lib/booking-url";
 import { HotelImage } from "@/components/HotelImage";
 import { CheckAvailability } from "@/components/BookingCTA";
 import { VerificationBadge } from "@/components/VerificationBadge";
-import { calculatePoolScore, SCORE_PENDING_LABEL, type StatusHotel } from "@/lib/hotel-status";
+import { useState } from "react";
+import { poolScoreValue, cardPoolSummary, SCORE_PENDING_LABEL, type StatusHotel } from "@/lib/hotel-status";
 
 /** Canonical record fields a listing card needs. One hotel = one record. */
 export type CardHotel = StatusHotel & {
@@ -11,6 +12,7 @@ export type CardHotel = StatusHotel & {
   slug: string;
   name: string;
   neighborhood: string | null;
+  city?: string | null;
   pool_type: string | null;
   pool_score_0_10: number | null;
   pool_components: Record<string, number> | null;
@@ -21,6 +23,7 @@ export type CardHotel = StatusHotel & {
   pool_size: string | null;
   price_from_eur: number | null;
   hero_photo_url?: string | null;
+  photo_urls?: string[] | null;
   cover_image_url: string | null;
   booking_url: string | null;
   affiliate_url?: string | null;
@@ -28,17 +31,18 @@ export type CardHotel = StatusHotel & {
   last_verified_date: string | null;
 };
 
-const summary = (h: CardHotel) => {
-  const text = (h.why_included ?? h.editorial_notes ?? "").trim();
-  if (!text) return null;
-  return text.length > 320 ? `${text.slice(0, 317)}…` : text;
-};
 
 export function HotelCard({ hotel, rank }: { hotel: CardHotel; rank: number }) {
-  const photoUrl = hotel.hero_photo_url ?? hotel.cover_image_url ?? null;
+  // Try each approved image in turn; with none left the card is not shown.
+  const images = [hotel.hero_photo_url, ...(hotel.photo_urls ?? []), hotel.cover_image_url].filter(
+    (u, i, a): u is string => Boolean(u) && a.indexOf(u) === i,
+  );
+  const [imgIndex, setImgIndex] = useState(0);
+  const photoUrl = images[imgIndex] ?? null;
   const bookingUrl = bookingUrlFor(hotel);
-  const score = calculatePoolScore(hotel);
-  const blurb = summary(hotel);
+  const score = poolScoreValue(hotel);
+  const blurb = cardPoolSummary(hotel);
+  if (!photoUrl) return null;
 
   return (
     <article className="group relative overflow-hidden rounded-lg border border-border/60 bg-surface/60 p-6 shadow-card transition hover:border-primary/60 hover:bg-surface md:p-8">
@@ -48,6 +52,10 @@ export function HotelCard({ hotel, rank }: { hotel: CardHotel; rank: number }) {
             <div className="relative h-24 w-24 overflow-hidden rounded-md shadow-glow md:h-32 md:w-32">
               <HotelImage
                 src={photoUrl}
+                onError={() => {
+                  console.warn(`[hotel-image] broken image for ${hotel.slug}: ${photoUrl}`);
+                  setImgIndex((i) => i + 1);
+                }}
                 alt={`${hotel.name} pool`}
                 width={256}
                 height={256}
@@ -84,7 +92,7 @@ export function HotelCard({ hotel, rank }: { hotel: CardHotel; rank: number }) {
             )}
           </div>
           <p className="mt-1 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-            {[hotel.neighborhood, hotel.pool_type].filter(Boolean).join(" · ") || "Pool hotel"}
+            {[hotel.neighborhood, hotel.pool_type].filter(Boolean).join(" · ") || hotel.city}
           </p>
           {blurb && (
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-foreground/90">{blurb}</p>

@@ -65,10 +65,10 @@ console.log("\n== Test scenario from the specification ==");
 {
   const comments = makeComments(32, 5, 3);
   const breakdown = summarizeComments(comments, today);
-  check("relevant comments", breakdown.relevant, 40);
+  check("classified comments (neutral excluded)", breakdown.relevant, 35);
 
   const guestSentimentPoints = scoreGuestSentiment(breakdown);
-  check("guest sentiment = 31.6", guestSentimentPoints, 31.6);
+  check("guest sentiment = 34.67", Math.round(guestSentimentPoints * 100) / 100, 34.67);
 
   const heatingPoints = scoreHeating("shared_full_season");
   check("heating = 13", heatingPoints, 13);
@@ -99,21 +99,11 @@ console.log("\n== Test scenario from the specification ==");
     poolSizePoints,
     externalRecognitionPoints,
   });
-  check("total = 81.6", total.totalPoints, 81.6);
-  check("displayed = 8.2", total.scoreOutOfTen, 8.2);
-  check("displayed 0-100 = 82", Math.round(total.totalPoints), 82);
+  check("total = 84.7", total.totalPoints, 84.7);
+  check("displayed = 8.5", total.scoreOutOfTen, 8.5);
+  check("displayed 0-100 = 85", Math.round(total.totalPoints), 85);
 
-  const confidence = calculateConfidence({
-    hasOfficialSource: true,
-    independentSourceCount: 2,
-    relevantComments: breakdown.relevant,
-    recentShare: breakdown.recentShare,
-    heatingConfirmed: true,
-    poolCountConfirmed: true,
-    sizeConfirmed: true,
-    hasConflicts: false,
-    allFactorsNumeric: true,
-  });
+  const confidence = calculateConfidence({ factorsUsed: total.factorsUsed, classifiedComments: breakdown.relevant, hasScore: true });
   check("confidence = high", confidence, "high");
 
   const qa = evidenceQaErrors({
@@ -307,32 +297,12 @@ console.log("\n== Comment hygiene ==");
 
 console.log("\n== Confidence and gating ==");
 {
-  check("old comments lower confidence", calculateConfidence({
-    hasOfficialSource: true,
-    independentSourceCount: 2,
-    relevantComments: 25,
-    recentShare: 0.3,
-    heatingConfirmed: true,
-    poolCountConfirmed: true,
-    sizeConfirmed: true,
-    hasConflicts: false,
-    allFactorsNumeric: true,
-  }), "medium");
-  check("few comments -> low", calculateConfidence({
-    hasOfficialSource: true,
-    independentSourceCount: 1,
-    relevantComments: 3,
-    recentShare: 1,
-    heatingConfirmed: false,
-    poolCountConfirmed: true,
-    sizeConfirmed: false,
-    hasConflicts: false,
-    allFactorsNumeric: false,
-  }), "low");
+  check("4 factors + 8 comments -> medium", calculateConfidence({ factorsUsed: 4, classifiedComments: 8 }), "medium");
+  check("3 factors + 3 comments -> limited", calculateConfidence({ factorsUsed: 3, classifiedComments: 3 }), "limited");
 
   const lowGate = {
     verificationStatus: "fully_verified",
-    confidenceLevel: "low",
+    confidenceLevel: "pending",
     totalPoints: 81.6,
     approvedBy: "Editor",
     approvedAt: "2026-09-17T00:00:00Z",
@@ -402,7 +372,7 @@ console.log("\n== QA blockers ==");
   };
   check("full evidence auto-approves", canAutoApprove(good), true);
   check("missing approval is not a blocker", autoApprovalBlockers(good), []);
-  check("low confidence blocks", canAutoApprove({ ...good, confidenceLevel: "low" }), false);
+  check("low confidence blocks", canAutoApprove({ ...good, confidenceLevel: "pending" }), false);
   check("no score blocks", canAutoApprove({ ...good, totalPoints: null, scoreOutOfTen: null }), false);
   check("too few comments block", canAutoApprove({ ...good, relevantComments: 2 }), false);
   check("no official source blocks", canAutoApprove({ ...good, hasOfficialSource: false }), false);

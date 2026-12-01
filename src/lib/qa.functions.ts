@@ -50,6 +50,7 @@ export type QaRow = {
   derived_heating: string;
   derived_season: string;
   derived_counts: ReturnType<typeof calculatePoolCounts>;
+  hidden_from_lists: string[];
 };
 
 async function ensureAdmin(userId: string) {
@@ -71,7 +72,7 @@ export const adminQaOverview = createServerFn({ method: "GET" })
     const { data, error } = await supabaseAdmin
       .from("public_hotels_view")
       .select(
-        "*, id, slug, name, city, verification_status, editorial_status, pool_status, has_active_pool, ranking_eligible, shared_pool_count, spa_pool_count, kids_pool_count, private_pool_count, jacuzzi_count, heated_state, season_state, pool_score_0_10, last_verified_date, qa_blocked, qa_checked_at, primary_source_url, secondary_source_url, official_url",
+        "*, id, slug, name, city, verification_status, editorial_status, pool_status, has_active_pool, ranking_eligible, shared_pool_count, spa_pool_count, kids_pool_count, private_pool_count, jacuzzi_count, heated_state, season_state, pool_score_0_10, pool_score_approved, pool_score_confidence, ps_sentiment_points, ps_heating_points, ps_pool_count_points, ps_pool_size_points, ps_recognition_points, pool_review_count, last_verified_date, qa_blocked, qa_checked_at, primary_source_url, secondary_source_url, official_url",
       )
       .order("city")
       .order("name");
@@ -90,6 +91,11 @@ export const adminQaOverview = createServerFn({ method: "GET" })
       list.push(p as unknown as StatusPool);
       poolsByHotel.set(p.hotel_id as string, list);
     }
+
+    const { attachHeroPhotos } = await import("@/server/canonical-hotels.server");
+    const { canDisplayHotel } = await import("@/lib/hotel-status");
+    const withPhotos = await attachHeroPhotos((data ?? []) as unknown as Array<{ id: string; cover_image_url: string | null }>);
+    const displayById = new Map(withPhotos.map((h) => [h.id, canDisplayHotel(h as never)]));
 
     const rows: QaRow[] = (data ?? []).map((h) => {
       const pools = poolsByHotel.get(h.id as string) ?? [];
@@ -133,6 +139,7 @@ export const adminQaOverview = createServerFn({ method: "GET" })
         derived_heating: HEATING_COPY[calculateHeatingStatus(pools)],
         derived_season: calculateSeasonStatus(pools).sentence,
         derived_counts: calculatePoolCounts(pools),
+        hidden_from_lists: displayById.get(h.id as string)?.missingFields ?? [],
       };
     });
 

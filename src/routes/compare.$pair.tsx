@@ -1,3 +1,4 @@
+import { isMissingValue } from "@/lib/hotel-status";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -164,12 +165,12 @@ function ComparePage() {
               <p className="mt-3 text-sm text-muted-foreground">
                 Pool score{" "}
                 <span className="text-foreground">
-                  {h.pool_score_0_10 != null ? `${h.pool_score_0_10.toFixed(1)}/10` : "Pool Score pending editorial review"}
+                  {h.pool_score_0_10 != null ? `${h.pool_score_0_10.toFixed(1)}/10` : "Pool Score pending"}
                 </span>
                 {" · "}
                 Meta{" "}
                 <span className="text-foreground">
-                  {h.meta_rating_0_100 != null ? Math.round(h.meta_rating_0_100) : "—"}/100
+                  {h.meta_rating_0_100 != null ? Math.round(h.meta_rating_0_100) : ""}/100
                 </span>
               </p>
             </div>
@@ -195,26 +196,26 @@ function ComparePage() {
             <tbody className="divide-y divide-border/40">
               <Row
                 label="Pool score"
-                a={a.pool_score_0_10 != null ? fmt(a.pool_score_0_10, "/10") : "Pool Score pending editorial review"}
-                b={b.pool_score_0_10 != null ? fmt(b.pool_score_0_10, "/10") : "Pool Score pending editorial review"}
+                a={a.pool_score_0_10 != null ? fmt(a.pool_score_0_10, "/10") : "Pool Score pending"}
+                b={b.pool_score_0_10 != null ? fmt(b.pool_score_0_10, "/10") : "Pool Score pending"}
               />
               <Row label="Meta rating" a={fmt(a.meta_rating_0_100, "/100", 0)} b={fmt(b.meta_rating_0_100, "/100", 0)} />
-              <Row label="Pool type" a={a.pool_type ?? "—"} b={b.pool_type ?? "—"} />
-              <Row label="Setting" a={a.pool_setting ?? "—"} b={b.pool_setting ?? "—"} />
-              <Row label="View" a={a.view_type ?? "—"} b={b.view_type ?? "—"} />
-              <Row label="Size" a={a.pool_size ?? "—"} b={b.pool_size ?? "—"} />
-              <Row label="Best time" a={a.best_time_to_visit ?? "—"} b={b.best_time_to_visit ?? "—"} />
+              <Row label="Pool type" a={a.pool_type ?? ""} b={b.pool_type ?? ""} />
+              <Row label="Setting" a={a.pool_setting ?? ""} b={b.pool_setting ?? ""} />
+              <Row label="View" a={a.view_type ?? ""} b={b.view_type ?? ""} />
+              <Row label="Size" a={a.pool_size ?? ""} b={b.pool_size ?? ""} />
+              <Row label="Best time" a={a.best_time_to_visit ?? ""} b={b.best_time_to_visit ?? ""} />
               <Row label="Heating" a={heatingLabel(a.heated_state)} b={heatingLabel(b.heated_state)} />
               <Row label="Season" a={seasonLabel(a.season_state)} b={seasonLabel(b.season_state)} />
               <Row label="Guest only" a={yesNo(a.guest_only)} b={yesNo(b.guest_only)} />
               <Row label="Day pass" a={yesNo(a.day_pass_available)} b={yesNo(b.day_pass_available)} />
-              <Row label="Vibe" a={a.vibe ?? "—"} b={b.vibe ?? "—"} />
+              <Row label="Vibe" a={a.vibe ?? ""} b={b.vibe ?? ""} />
               <Row
                 label="Price from"
-                a={a.price_from_eur ? `€${a.price_from_eur}` : "—"}
-                b={b.price_from_eur ? `€${b.price_from_eur}` : "—"}
+                a={a.price_from_eur ? `€${a.price_from_eur}` : ""}
+                b={b.price_from_eur ? `€${b.price_from_eur}` : ""}
               />
-              <Row label="Neighborhood" a={a.neighborhood ?? "—"} b={b.neighborhood ?? "—"} />
+              <Row label="Neighborhood" a={a.neighborhood ?? ""} b={b.neighborhood ?? ""} />
             </tbody>
           </table>
         </div>
@@ -234,6 +235,10 @@ function ComparePage() {
 }
 
 function Row({ label, a, b }: { label: string; a: string; b: string }) {
+  const empty = (v: string) => isMissingValue(v);
+  if (empty(a) && empty(b)) return null;
+  a = empty(a) ? "Not verified" : a;
+  b = empty(b) ? "Not verified" : b;
   return (
     <tr>
       <td className="px-4 py-3 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
@@ -246,11 +251,11 @@ function Row({ label, a, b }: { label: string; a: string; b: string }) {
 }
 
 function fmt(v: number | null, suffix: string, digits = 1): string {
-  if (v == null) return "—";
+  if (v == null) return "";
   return `${v.toFixed(digits)}${suffix}`;
 }
 
 function yesNo(v: boolean | null): string {
-  if (v == null) return "—";
+  if (v == null) return "";
   return v ? "Yes" : "No";
 }

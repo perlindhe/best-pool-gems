@@ -44,12 +44,12 @@ export const getHotelsForCompare = createServerFn({ method: "GET" })
 
     const ids = (rows ?? []).map((r) => r.id as string);
     const { data: meta } = await supabaseAdmin.from("meta_scores").select("hotel_id, meta_rating_0_100").in("hotel_id", ids);
-    const { calculatePoolScore } = await import("@/lib/hotel-status");
+    const { poolScoreValue } = await import("@/lib/hotel-status");
     const metaMap = new Map((meta ?? []).map((m) => [m.hotel_id as string, m.meta_rating_0_100 as number | null]));
 
     const merged = (rows ?? []).map((r) => ({
       ...r,
-      pool_score_0_10: calculatePoolScore(r as never),
+      pool_score_0_10: poolScoreValue(r as never),
       meta_rating_0_100: metaMap.get(r.id as string) ?? null,
     })) as CompareHotel[];
 

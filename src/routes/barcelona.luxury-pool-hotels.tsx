@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { bookingUrlFor } from "@/lib/booking-url";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { listCityHotelsFn, type CityHotel } from "@/lib/city-hub.functions";
-import { calculatePoolScore } from "@/lib/hotel-status";
+import { poolScoreValue } from "@/lib/hotel-status";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { GuideMeta } from "@/components/GuideMeta";
@@ -111,10 +111,10 @@ export const Route = createFileRoute("/barcelona/luxury-pool-hotels")({
       .filter(
         (h) =>
           (h.editorial_status ?? "published") === "published" &&
-          calculatePoolScore(h) != null,
+          poolScoreValue(h) != null,
       )
       // Ranking always follows the live database Pool Score.
-      .sort((a, b) => (calculatePoolScore(b) ?? 0) - (calculatePoolScore(a) ?? 0))
+      .sort((a, b) => (poolScoreValue(b) ?? 0) - (poolScoreValue(a) ?? 0))
       .slice(0, 10);
     return { ranked };
   },
@@ -376,7 +376,7 @@ function LuxuryPoolHotels() {
                     <Link to="/hotels/$slug" params={{ slug: h.slug }}>{h.name}</Link>
                   </h2>
                   <span className="font-display text-2xl text-primary">
-                    {calculatePoolScore(h)!.toFixed(1)}
+                    {poolScoreValue(h)!.toFixed(1)}
                     <span className="ml-1 text-xs uppercase tracking-[0.2em] text-muted-foreground">
                       Pool Score
                     </span>
@@ -497,7 +497,7 @@ function LuxuryPoolHotels() {
                       </p>
                     </td>
                     <td className="px-5 py-4 text-right font-display text-xl text-primary tabular-nums">
-                      {calculatePoolScore(h)!.toFixed(1)}
+                      {poolScoreValue(h)!.toFixed(1)}
                     </td>
                   </tr>
                   );
