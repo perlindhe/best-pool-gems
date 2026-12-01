@@ -25,6 +25,7 @@ export type Database = {
           paused_reason: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cron_token?: string
           id?: number
@@ -66,6 +67,7 @@ export type Database = {
           updated_at: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -142,6 +144,7 @@ export type Database = {
           url: string
           width: number | null
         }
+        ComputedFields: never
         Insert: {
           alt_text?: string | null
           attribution?: string | null
@@ -211,7 +214,7 @@ export type Database = {
           children_allowed: boolean | null
           created_at: string
           day_pass: boolean | null
-          evidence: Json
+          evidence: NonNullable<Json>
           existence_state: string
           fact_status: Database["public"]["Enums"]["pool_fact_status"]
           guest_access: string | null
@@ -237,11 +240,12 @@ export type Database = {
           shared_or_private: string
           size_source_url: string | null
           size_verified: boolean
-          source_urls: Json
+          source_urls: NonNullable<Json>
           updated_at: string
           view: string | null
           year_round: boolean | null
         }
+        ComputedFields: never
         Insert: {
           adults_only?: boolean | null
           approximate_size?: string | null
@@ -249,7 +253,7 @@ export type Database = {
           children_allowed?: boolean | null
           created_at?: string
           day_pass?: boolean | null
-          evidence?: Json
+          evidence?: NonNullable<Json>
           existence_state?: string
           fact_status?: Database["public"]["Enums"]["pool_fact_status"]
           guest_access?: string | null
@@ -275,7 +279,7 @@ export type Database = {
           shared_or_private?: string
           size_source_url?: string | null
           size_verified?: boolean
-          source_urls?: Json
+          source_urls?: NonNullable<Json>
           updated_at?: string
           view?: string | null
           year_round?: boolean | null
@@ -287,7 +291,7 @@ export type Database = {
           children_allowed?: boolean | null
           created_at?: string
           day_pass?: boolean | null
-          evidence?: Json
+          evidence?: NonNullable<Json>
           existence_state?: string
           fact_status?: Database["public"]["Enums"]["pool_fact_status"]
           guest_access?: string | null
@@ -313,7 +317,7 @@ export type Database = {
           shared_or_private?: string
           size_source_url?: string | null
           size_verified?: boolean
-          source_urls?: Json
+          source_urls?: NonNullable<Json>
           updated_at?: string
           view?: string | null
           year_round?: boolean | null
@@ -389,7 +393,7 @@ export type Database = {
           price_from_eur: number | null
           primary_source_url: string | null
           qa_blocked: boolean
-          qa_blocked_reasons: Json
+          qa_blocked_reasons: NonNullable<Json>
           qa_checked_at: string | null
           quiet_party_level: number | null
           rank_position: number | null
@@ -421,6 +425,7 @@ export type Database = {
           why_not_higher: string | null
           year_round: boolean | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           adults_only?: boolean | null
@@ -474,7 +479,7 @@ export type Database = {
           price_from_eur?: number | null
           primary_source_url?: string | null
           qa_blocked?: boolean
-          qa_blocked_reasons?: Json
+          qa_blocked_reasons?: NonNullable<Json>
           qa_checked_at?: string | null
           quiet_party_level?: number | null
           rank_position?: number | null
@@ -559,7 +564,7 @@ export type Database = {
           price_from_eur?: number | null
           primary_source_url?: string | null
           qa_blocked?: boolean
-          qa_blocked_reasons?: Json
+          qa_blocked_reasons?: NonNullable<Json>
           qa_checked_at?: string | null
           quiet_party_level?: number | null
           rank_position?: number | null
@@ -617,6 +622,7 @@ export type Database = {
           notes: string | null
           sources_used: Json | null
         }
+        ComputedFields: never
         Insert: {
           computed_at?: string
           confidence_0_100?: number | null
@@ -674,6 +680,7 @@ export type Database = {
           text_hash: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -755,6 +762,7 @@ export type Database = {
           source: string
           source_url: string | null
         }
+        ComputedFields: never
         Insert: {
           author?: string | null
           created_at?: string
@@ -788,6 +796,7 @@ export type Database = {
           pool_type: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           best_time?: string | null
           components?: Json | null
@@ -829,7 +838,7 @@ export type Database = {
         Row: {
           approved_at: string | null
           approved_by: string | null
-          blocking_reasons: Json
+          blocking_reasons: NonNullable<Json>
           calculated_at: string
           confidence_level: string
           created_at: string
@@ -837,7 +846,7 @@ export type Database = {
           guest_sentiment_points: number | null
           heating_points: number | null
           hotel_id: string
-          inputs: Json
+          inputs: NonNullable<Json>
           pool_count_points: number | null
           pool_size_points: number | null
           score_out_of_ten: number | null
@@ -846,10 +855,11 @@ export type Database = {
           updated_at: string
           verification_status: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
-          blocking_reasons?: Json
+          blocking_reasons?: NonNullable<Json>
           calculated_at?: string
           confidence_level?: string
           created_at?: string
@@ -857,7 +867,7 @@ export type Database = {
           guest_sentiment_points?: number | null
           heating_points?: number | null
           hotel_id: string
-          inputs?: Json
+          inputs?: NonNullable<Json>
           pool_count_points?: number | null
           pool_size_points?: number | null
           score_out_of_ten?: number | null
@@ -869,7 +879,7 @@ export type Database = {
         Update: {
           approved_at?: string | null
           approved_by?: string | null
-          blocking_reasons?: Json
+          blocking_reasons?: NonNullable<Json>
           calculated_at?: string
           confidence_level?: string
           created_at?: string
@@ -877,7 +887,7 @@ export type Database = {
           guest_sentiment_points?: number | null
           heating_points?: number | null
           hotel_id?: string
-          inputs?: Json
+          inputs?: NonNullable<Json>
           pool_count_points?: number | null
           pool_size_points?: number | null
           score_out_of_ten?: number | null
@@ -911,6 +921,7 @@ export type Database = {
           is_admin: boolean
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -941,9 +952,10 @@ export type Database = {
           source: Database["public"]["Enums"]["rating_source"]
           status: Database["public"]["Enums"]["snapshot_status"]
         }
+        ComputedFields: never
         Insert: {
           captured_at?: string
-          captured_date?: string | null
+          captured_date?: never
           error_message?: string | null
           hotel_id: string
           id?: string
@@ -956,7 +968,7 @@ export type Database = {
         }
         Update: {
           captured_at?: string
-          captured_date?: string | null
+          captured_date?: never
           error_message?: string | null
           hotel_id?: string
           id?: string
@@ -989,19 +1001,20 @@ export type Database = {
           id: number
           updated_at: string
           volume_cap: number
-          weights: Json
+          weights: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           id?: number
           updated_at?: string
           volume_cap?: number
-          weights?: Json
+          weights?: NonNullable<Json>
         }
         Update: {
           id?: number
           updated_at?: string
           volume_cap?: number
-          weights?: Json
+          weights?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -1015,6 +1028,7 @@ export type Database = {
           source_place_id: string | null
           source_url: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hotel_id: string
@@ -1057,6 +1071,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1098,6 +1113,7 @@ export type Database = {
           spa_pool_count: number | null
           swim_up_count: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "hotel_pools_hotel_id_fkey"
@@ -1210,6 +1226,7 @@ export type Database = {
           why_not_higher: string | null
           year_round: boolean | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "hotels_canonical_hotel_id_fkey"
