@@ -119,18 +119,17 @@ function AboutPage() {
             </li>
             <li>
               <strong className="text-foreground">Minimum for a score:</strong> at least 3 of 5
-              factors, including guest comments, at least 3 pool-specific comments and at least one
+              factors, including guest comments, at least 1 pool-specific comment and at least one
               confirmed shared pool. Otherwise the hotel shows “Pool Score pending”.
             </li>
             <li>
               <strong className="text-foreground">Confidence:</strong> High = 5 of 5 factors and 15+
-              pool comments. Medium = 4+ factors and 8+ comments. Limited = 3+ factors and 3+
-              comments.
+              pool comments. Medium = 4+ factors and 8+ comments. Preliminary = 3+ factors and 1+
+              comment.
             </li>
             <li>
-              <strong className="text-foreground">Ranking:</strong> only High and Medium confidence
-              hotels get a numbered place. Limited scores appear separately as Preliminary Pool
-              Scores.
+              <strong className="text-foreground">Ranking:</strong> High, Medium and Preliminary
+              hotels share one numbered ranking, ordered by Pool Score. Confidence only breaks ties.
             </li>
           </ul>
 

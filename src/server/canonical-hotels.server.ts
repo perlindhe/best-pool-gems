@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getApprovedEvidenceSlugs, passesEvidenceGate } from "@/server/evidence-gate.server";
-import { validateHotelForPublication, canDisplayHotel, isMainRankingHotel, isPreliminaryHotel, poolScoreValue, type StatusHotel } from "@/lib/hotel-status";
+import { validateHotelForPublication, canDisplayHotel, isMainRankingHotel, compareRanked, calculatePoolScore, type StatusHotel } from "@/lib/hotel-status";
 
 /**
  * The single place that reads canonical hotel + score data.
@@ -174,28 +174,16 @@ export type HotelFilters = {
   saltwater?: boolean;
   verifiedOnly?: boolean;
   poolSize?: string;
+  confidence?: "high" | "medium" | "limited";
   limit?: number;
   offset?: number;
 };
 
-/** Main ranking (high/medium) first, then preliminary, then pending. */
-function tier(h: CanonicalHotel): number {
-  if (isMainRankingHotel(h)) return 0;
-  if (isPreliminaryHotel(h)) return 1;
-  return 2;
-}
-
+/** Ranked hotels (high/medium/preliminary) first, in the one ranking order. */
 function sortHotels(rows: CanonicalHotel[]) {
   return rows.sort((a, b) => {
-    const t = tier(a) - tier(b);
-    if (t !== 0) return t;
-    const ap = poolScoreValue(a) ?? -1;
-    const bp = poolScoreValue(b) ?? -1;
-    if (bp !== ap) return bp - ap;
-    const am = a.meta_rating_0_100 ?? -1;
-    const bm = b.meta_rating_0_100 ?? -1;
-    if (bm !== am) return bm - am;
-    return (a.name ?? "").localeCompare(b.name ?? "");
+    const t = (isMainRankingHotel(a) ? 0 : 1) - (isMainRankingHotel(b) ? 0 : 1);
+    return t !== 0 ? t : compareRanked(a, b);
   });
 }
 
@@ -276,7 +264,14 @@ export async function listCanonicalHotels(filters: HotelFilters = {}) {
   // Evidence-based Pool Score test group: no approved score, no ranking place.
   const approved = await getApprovedEvidenceSlugs();
   const rows = all.filter((r) => passesEvidenceGate(r.slug, approved));
-  const withPhotos = sortHotels(onlyDisplayable((await attachHeroPhotos(rows)) as CanonicalHotel[]));
+  // Only hotels with a numeric Pool Score and a numbered place are ranked.
+  const withPhotos = sortHotels(
+    onlyDisplayable((await attachHeroPhotos(rows)) as CanonicalHotel[]).filter(
+      (h) =>
+        isMainRankingHotel(h) &&
+        (!filters.confidence || calculatePoolScore(h).confidence === filters.confidence),
+    ),
+  );
   const from = filters.offset ?? 0;
   const page =
     typeof filters.limit === "number" ? withPhotos.slice(from, from + filters.limit) : withPhotos;
@@ -432,4 +427,22 @@ export async function listCityHotels(citySlug: string) {
   const rows = all.filter((r) => passesEvidenceGate(r.slug, approved));
   const withPhotos = onlyDisplayable((await attachHeroPhotos(rows)) as CanonicalHotel[]);
   return { hotels: sortHotels(withPhotos), total: withPhotos.length };
+}
+
+/**
+ * Published, displayable hotels whose Pool Score is still pending. Shown after
+ * the ranking, never numbered and never counted as ranked.
+ */
+export async function listPendingScoreHotels(filters: { city?: string } = {}) {
+  let q = supabaseAdmin
+    .from("public_hotels_view")
+    .select(CANONICAL_SELECT)
+    .eq("ranking_eligible", true)
+    .eq("qa_blocked", false)
+    .eq("editorial_status", "published");
+  if (filters.city) q = q.eq("city_slug", filters.city);
+  const { data, error } = await q.order("name", { ascending: true });
+  if (error) throw new Error(error.message);
+  const rows = ((data ?? []) as unknown as CanonicalHotel[]).filter((h) => calculatePoolScore(h).score == null);
+  return onlyDisplayable((await attachHeroPhotos(rows)) as CanonicalHotel[]);
 }

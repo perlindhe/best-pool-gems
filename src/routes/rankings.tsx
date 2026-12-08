@@ -2,8 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HotelPoolCard } from "@/components/HotelPoolCard";
-import { listRankedHotels, listRankingFacets, type RankedHotel } from "@/lib/rankings.functions";
-import { isMainRankingHotel, isPreliminaryHotel, plural } from "@/lib/hotel-status";
+import { listRankedHotels, listRankingFacets, listPendingScoreHotels, type RankedHotel } from "@/lib/rankings.functions";
+import { cardFacts, plural } from "@/lib/hotel-status";
 
 const PAGE_SIZE = 24;
 
@@ -23,10 +23,19 @@ const TOGGLES = [
 
 type ToggleKey = (typeof TOGGLES)[number]["key"];
 
+const CONFIDENCE_FILTERS = [
+  { key: undefined, label: "All ranked hotels" },
+  { key: "high", label: "High confidence" },
+  { key: "medium", label: "Medium confidence" },
+  { key: "limited", label: "Preliminary scores" },
+] as const;
+type ConfidenceFilter = "high" | "medium" | "limited";
+
 type Search = {
   city?: string;
   minScore?: number;
   poolSize?: "small" | "medium" | "large" | "very_large";
+  confidence?: ConfidenceFilter;
   page?: number;
 } & Partial<Record<ToggleKey, boolean>>;
 
@@ -45,6 +54,8 @@ export const Route = createFileRoute("/rankings")({
       ["small", "medium", "large", "very_large"].includes(search.poolSize)
     )
       out.poolSize = search.poolSize as Search["poolSize"];
+    const conf = search["confidence"];
+    if (conf === "high" || conf === "medium" || conf === "limited") out.confidence = conf;
     const page = Number(search.page);
     if (Number.isFinite(page) && page > 1) out.page = Math.min(Math.floor(page), 200);
     for (const t of TOGGLES) {
@@ -56,17 +67,19 @@ export const Route = createFileRoute("/rankings")({
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const page = deps.page ?? 1;
-    const { city, minScore, poolSize, ...rest } = deps;
+    const { city, minScore, poolSize, confidence, ...rest } = deps;
     const filters: Record<string, unknown> = { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
     if (city) filters.city = city;
     if (minScore) filters.minScore = minScore;
     if (poolSize) filters.poolSize = poolSize;
+    if (confidence) filters.confidence = confidence;
     for (const t of TOGGLES) if (rest[t.key]) filters[t.key] = true;
-    const [result, facets] = await Promise.all([
+    const [result, facets, pending] = await Promise.all([
       listRankedHotels({ data: filters }),
       listRankingFacets({ data: Object.fromEntries(Object.entries(filters).filter(([k]) => k !== "city")) }),
+      listPendingScoreHotels({ data: city ? { city } : {} }),
     ]);
-    return { ...result, cities: facets.cities, maxScore: facets.maxScore, page };
+    return { ...result, cities: facets.cities, maxScore: facets.maxScore, page, pending: pending.hotels };
   },
   head: ({ match, loaderData }) => {
     const s = (match.search ?? {}) as Search;
@@ -134,8 +147,9 @@ export const Route = createFileRoute("/rankings")({
 });
 
 function RankingsPage() {
-  const { hotels, total, cities, page, maxScore } = Route.useLoaderData() as {
+  const { hotels, total, cities, page, maxScore, pending } = Route.useLoaderData() as {
     hotels: RankedHotel[];
+    pending: RankedHotel[];
     total: number;
     cities: Array<{ city: string; city_slug: string; country: string; count: number }>;
     page: number;
@@ -146,7 +160,7 @@ function RankingsPage() {
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const activeCount = Object.keys(search).filter((k) => k !== "page").length;
 
-  // Numbered places continue across pages; main-ranking hotels always sort first.
+  // Numbered places continue across pages.
   const mainBefore = (page - 1) * PAGE_SIZE;
 
   const setSearch = (next: Partial<Search>) =>
@@ -159,18 +173,19 @@ function RankingsPage() {
       <section className="mx-auto max-w-7xl px-6 pb-8 pt-20">
         <p className="text-xs uppercase tracking-[0.35em] text-primary">Live rankings</p>
         <h1 className="mt-4 font-display text-[clamp(3rem,8vw,6rem)] leading-[0.9] tracking-tight">
-          Evidence-based <span className="text-primary">hotel pool scores</span>
+          Hotel pool <span className="text-primary">rankings</span>
         </h1>
         <p className="mt-6 max-w-2xl text-lg text-foreground/85">
-          Compare hotel pools using pool-specific guest feedback and documented facts about
-          heating, size, number of pools and independent recognition.
+          Hotels are ranked by Pool Score. Confidence labels show how much verified evidence
+          supports each score, and preliminary scores may change as more pool-specific feedback
+          is added.
         </p>
         <p className="mt-4 max-w-2xl text-sm text-muted-foreground">
           The separate Hotel Rating summarizes broader Google and Tripadvisor ratings and does not
           determine the Pool Score.
         </p>
         <p className="mt-4 text-xs uppercase tracking-[0.25em] text-muted-foreground">
-          {plural(total, "hotel")} · {plural(cities.length, "destination")}
+          {plural(total, "ranked pool hotel")} · {plural(cities.length, "destination")}
         </p>
       </section>
 
@@ -280,6 +295,27 @@ function RankingsPage() {
             )}
           </div>
 
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Confidence">
+            {CONFIDENCE_FILTERS.map((c) => {
+              const active = search.confidence === c.key;
+              return (
+                <button
+                  key={c.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSearch({ confidence: c.key })}
+                  className={`rounded-sm border px-3 py-1.5 text-[11px] uppercase tracking-[0.18em] transition ${
+                    active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border/60 text-muted-foreground hover:border-primary/60 hover:text-primary"
+                  }`}
+                >
+                  {c.label}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="mt-4 flex flex-wrap gap-2">
             {TOGGLES.map((t) => {
               const active = !!search[t.key];
@@ -310,22 +346,34 @@ function RankingsPage() {
           </p>
         ) : (
           <>
-            {hotels.filter((h) => isMainRankingHotel(h)).map((h: RankedHotel, i: number) => (
+            {hotels.map((h: RankedHotel, i: number) => (
               <RankRow key={h.id} hotel={h} position={mainBefore + i + 1} />
             ))}
           </>
         )}
       </section>
 
-      {hotels.some((h) => isPreliminaryHotel(h)) && (
-        <section className="mx-auto max-w-5xl space-y-4 px-6 pb-12">
-          <h2 className="font-display text-3xl tracking-wide">Preliminary Pool Scores</h2>
-          <p className="text-sm text-muted-foreground">
-            These hotels have a score based on at least 3 of 5 factors and 3 pool-specific reviews. They are not given a numbered place until we have more evidence.
-          </p>
-          {hotels.filter((h) => isPreliminaryHotel(h)).map((h: RankedHotel) => (
-            <RankRow key={h.id} hotel={h} position={null} />
-          ))}
+      {pending.length > 0 && page >= lastPage && (
+        <section className="mx-auto max-w-5xl px-6 pb-12">
+          <h2 className="font-display text-3xl tracking-wide">More pool hotels awaiting a score</h2>
+          <ul className="mt-6 grid gap-4 md:grid-cols-2">
+            {pending.map((h) => {
+              const facts = cardFacts(h).slice(0, 4);
+              return (
+                <li key={h.id} className="rounded-lg border border-border/60 bg-surface/40 p-5">
+                  <Link to="/hotels/$slug" params={{ slug: h.slug }} className="font-display text-2xl tracking-wide hover:text-primary">
+                    {h.name}
+                  </Link>
+                  <p className="mt-1 text-sm text-muted-foreground">{[h.neighborhood, h.city].filter(Boolean).join(", ")}</p>
+                  {facts.length > 0 && <p className="mt-2 text-sm text-foreground/85">{facts.join(" · ")}</p>}
+                  <p className="mt-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">Pool Score pending</p>
+                  <Link to="/hotels/$slug" params={{ slug: h.slug }} className="mt-3 inline-block text-sm text-primary underline-offset-4 hover:underline">
+                    View hotel profile
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 

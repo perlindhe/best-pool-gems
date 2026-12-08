@@ -92,7 +92,8 @@ export type PoolComment = {
   excluded?: boolean | null;
 };
 
-export const MIN_RELEVANT_COMMENTS = 3;
+/** A numeric Pool Score needs at least one relevant pool-specific review. */
+export const MIN_RELEVANT_COMMENTS = 1;
 const MAX_PER_STAY = 3;
 
 export function normalizeCommentText(text: string): string {
@@ -223,7 +224,7 @@ export function summarizeComments(
 export const SENTIMENT_PRIOR_POSITIVE = 7;
 export const SENTIMENT_PRIOR_COUNT = 10;
 
-/** Smoothed positive share (0–1). Null under three classified comments. */
+/** Smoothed positive share (0–1). Null without a classified comment. */
 export function smoothedSentiment(
   b: { positive: number; mixed?: number; relevant: number },
 ): number | null {
@@ -232,7 +233,7 @@ export function smoothedSentiment(
   return (weighted + SENTIMENT_PRIOR_POSITIVE) / (b.relevant + SENTIMENT_PRIOR_COUNT);
 }
 
-/** Sentiment points out of 40 — unrounded. Null under three classified comments. */
+/** Sentiment points out of 40 — unrounded. Null without a classified comment. */
 export function scoreGuestSentiment(
   breakdown: { positive: number; mixed?: number; relevant: number },
 ): number | null {
@@ -528,7 +529,7 @@ export const MIN_SCORE_FACTORS = 3;
 
 /**
  * Confidence from two counts only, checked in order:
- * high = 5/5 factors + 15 comments, medium = 4/5 + 8, limited = 3/5 + 3.
+ * high = 5/5 factors + 15 comments, medium = 4/5 + 8, limited (preliminary) = 3/5 + 1.
  */
 export function calculateConfidence(input: {
   factorsUsed: number;
@@ -544,10 +545,18 @@ export function calculateConfidence(input: {
   return "pending";
 }
 
-/** Only high and medium confidence scores get a numbered ranking place. */
+/** Only high and medium confidence scores count as fully ranked for indexing. */
 export function isRankedConfidence(c: string | null | undefined): boolean {
   return c === "high" || c === "medium";
 }
+
+/** High, medium and preliminary (limited) scores all get a numbered ranking place. */
+export function hasNumberedPlace(c: string | null | undefined): boolean {
+  return c === "high" || c === "medium" || c === "limited";
+}
+
+/** Tie-break order when Pool Scores are equal: high, medium, preliminary, pending. */
+export const CONFIDENCE_ORDER: Record<ConfidenceLevel, number> = { high: 0, medium: 1, limited: 2, pending: 3 };
 
 /* ------------------------------------------------------------------ */
 /* Total                                                               */
@@ -701,7 +710,7 @@ export type QaInput = EvidenceFactors & {
 export function evidenceQaErrors(q: QaInput): string[] {
   const errors: string[] = [];
   if (q.breakdown.relevant < MIN_RELEVANT_COMMENTS)
-    errors.push("Fewer than three relevant pool comments");
+    errors.push("No relevant pool comments");
   for (const { key, label } of FACTOR_LABELS)
     if (REQUIRED_FACTORS.includes(key) && q[key] == null)
       errors.push(`${label} has no verified value`);
@@ -761,7 +770,7 @@ export function autoApprovalBlockers(input: AutoApprovalInput): string[] {
   if (input.totalPoints == null || input.scoreOutOfTen == null)
     reasons.push("No complete score");
   if (input.relevantComments < MIN_RELEVANT_COMMENTS)
-    reasons.push("Fewer than three relevant pool comments");
+    reasons.push("No relevant pool comments");
   if (!input.hasOfficialSource) reasons.push("No official source");
   // An independent source raises confidence but is not required for a score:
   // the official page plus deduplicated guest comments already carry evidence.

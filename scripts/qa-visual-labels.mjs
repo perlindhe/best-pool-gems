@@ -38,7 +38,7 @@ check("comment without pool terms excluded", !isPoolSpecific("Great service and 
 const sc = summarizeComments([cm("The pool was lovely", "positive", 1), cm("Wonderful staff, great rooms", "positive", 2), cm("Rooftop pool too busy", "negative", 3)]);
 check("excluded comment affects neither count nor sentiment", sc.relevant === 2 && sc.positive === 1 && sc.negative === 1);
 check("Bvlgari-style review without pool terms excluded", !isPoolSpecific("Our stay at Bvlgari Hotel London was truly exceptional — the service was flawless."));
-check("fewer than three relevant comments → Pool Score pending", primaryStatusLabel(h({ pool_review_count: 2 })) === "Score pending");
+check("zero relevant comments → Pool Score pending", primaryStatusLabel(h({ pool_review_count: 0 })) === "Score pending");
 check("quality: <3 relevant reviews → Add pool-specific reviews", poolQualityNextAction(h({ pool_review_count: 2 }), true) === "Add pool-specific reviews");
 check("quality: broken hero → Fix hero image", poolQualityNextAction(h({ pool_review_count: 12 }), false) === "Fix hero image");
 check("quality: 3–7 reviews → reach Medium", poolQualityNextAction(h({ pool_review_count: 5 }), true) === "Add reviews to reach Medium confidence");

@@ -2,7 +2,7 @@
 /** Pool Score v3 rules (simplify & stabilise). Run: bun scripts/qa-pool-score-v3.mjs */
 import { calculateTotal, summarizeComments, scoreGuestSentiment } from "/dev-server/src/lib/evidence-score.ts";
 import {
-  calculatePoolScore, isMainRankingHotel, isPreliminaryHotel, canDisplayHotel,
+  calculatePoolScore, isMainRankingHotel, isPreliminaryHotel, compareRanked, canDisplayHotel,
   isMissingValue, cardPoolSummary, poolSummaryIssues,
 } from "/dev-server/src/lib/hotel-status.ts";
 
@@ -34,19 +34,19 @@ check("2 confirmed 0 heating counts (90 available, 6.4)", t2.maxAvailable === 90
 // 3. Fewer than 3 factors -> pending
 check("3 two factors -> pending", calculatePoolScore(hotel({ ps_heating_points: null })).status === "pending");
 // 4. Fewer than 3 comments -> pending
-check("4 two comments -> pending", calculatePoolScore(hotel({ pool_review_count: 2 })).score === null);
+check("4 zero comments -> pending", calculatePoolScore(hotel({ pool_review_count: 0 })).score === null);
 // 5. Mixed counts 0.5
 const b5 = comments(2, 2, 0);
 check("5 mixed = 0.5: (2+1+7)/(4+10)*40", Math.abs(scoreGuestSentiment(b5) - (10 / 14) * 40) < 1e-9);
 // 6. Neutral ignored
 check("6 neutral comments do not change sentiment", scoreGuestSentiment(comments(3, 0, 1, 5)) === scoreGuestSentiment(comments(3, 0, 1, 0)));
 // 7. One positive comment creates no score
-check("7 single positive comment -> no sentiment", scoreGuestSentiment(comments(1)) === null);
+check("7 single positive comment -> smoothed sentiment (1+7)/(1+10)*40", Math.abs(scoreGuestSentiment(comments(1)) - (8 / 11) * 40) < 1e-9);
 // 8. Same score on every page: same input -> same output
 check("8 same hotel, same score", JSON.stringify(calculatePoolScore(hotel())) === JSON.stringify(calculatePoolScore({ ...hotel() })));
 // 9. Limited not in main ranking
 const limited = hotel({ pool_review_count: 5 });
-check("9 limited is preliminary, not main ranking", calculatePoolScore(limited).confidence === "limited" && !isMainRankingHotel(limited) && isPreliminaryHotel(limited));
+check("9 preliminary gets a numbered place", calculatePoolScore(limited).confidence === "limited" && isMainRankingHotel(limited) && isPreliminaryHotel(limited));
 // 10. Pending gets no ranking place
 const pending = hotel({ pool_review_count: 0 });
 check("10 pending: no score, no ranking place", calculatePoolScore(pending).score === null && !isMainRankingHotel(pending) && !isPreliminaryHotel(pending));
@@ -65,5 +65,20 @@ check("4 factors + 12 comments -> medium", calculatePoolScore(hotel({ ps_pool_si
 const long = "First sentence about the pool deck and loungers. " + "x".repeat(200) + ".";
 check("card summary trims to whole sentences under 180", cardPoolSummary({ why_included: long }) === "First sentence about the pool deck and loungers." && poolSummaryIssues("First sentence about the pool deck and loungers.").length === 0);
 
+// Ranking rules (more hotels in the ranking)
+check("R1 3 factors + 1 relevant review -> preliminary score", calculatePoolScore(hotel({ pool_review_count: 1 })).confidence === "limited" && calculatePoolScore(hotel({ pool_review_count: 1 })).score != null);
+check("R2 3 factors + 0 relevant reviews -> pending", calculatePoolScore(hotel({ pool_review_count: 0 })).status === "pending");
+const med = hotel({ name: "B", pool_review_count: 8, ps_pool_size_points: 10 });
+const pre = hotel({ name: "A", pool_review_count: 1 });
+check("R3 high, medium and preliminary all in numbered ranking", isMainRankingHotel(med) && isMainRankingHotel(pre) && calculatePoolScore(med).confidence === "medium");
+check("R4 pending gets no numbered place", !isMainRankingHotel(hotel({ pool_review_count: 0 })));
+const hiPre = hotel({ name: "Z", pool_review_count: 1, ps_heating_points: 15, ps_sentiment_points: 40 });
+const loMed = hotel({ name: "Y", pool_review_count: 8, ps_pool_size_points: 2, ps_sentiment_points: 10 });
+check("R5 sorted by Pool Score first, even over higher confidence", [loMed, hiPre].sort(compareRanked)[0] === hiPre);
+const tieMed = { ...pre, name: "Z", pool_review_count: 8 };
+const scoreOf = (x) => calculatePoolScore(x).score;
+check("R6 equal score: confidence breaks the tie, never changes the score", scoreOf(tieMed) === scoreOf(pre) && [pre, tieMed].sort(compareRanked)[0] === tieMed);
+const pre5 = { ...pre, name: "Z", pool_review_count: 5 };
+check("R7 equal score and confidence: more reviews first, then name", [pre, pre5].sort(compareRanked)[0] === pre5 && [{ ...pre, name: "B" }, pre].sort(compareRanked)[0] === pre);
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { bookingUrlFor } from "@/lib/booking-url";
 import type { RankedHotel } from "@/lib/rankings.functions";
 import {
+  CONFIDENCE_LABEL,
   calculatePoolScore,
   cardFacts,
   cardPoolSummary,
@@ -95,7 +96,7 @@ export function HotelPoolCard({
           <p className="text-sm">
             {pool != null && <span className="font-display text-xl text-primary">{pool.toFixed(1)}/10</span>}
             <span className={pool != null ? "ml-2 text-muted-foreground" : "text-muted-foreground"}>
-              {pool != null ? `· ${status}` : status}
+              {pool != null ? `· ${ranking ? CONFIDENCE_LABEL[result.confidence] : status}` : status}
             </span>
           </p>
           {pool != null && (

@@ -17,7 +17,8 @@ import {
 import {
   calculateTotal,
   calculateConfidence,
-  isRankedConfidence,
+  hasNumberedPlace,
+  CONFIDENCE_ORDER,
   MIN_RELEVANT_COMMENTS,
   type ConfidenceLevel,
 } from "@/lib/evidence-score";
@@ -447,10 +448,27 @@ export function poolScoreValue(h: StatusHotel): number | null {
   return calculatePoolScore(h).score;
 }
 
-/** High/medium confidence: numbered ranking place. Limited: preliminary list. */
+/** High, medium and preliminary scores share one numbered ranking. */
 export function isMainRankingHotel(h: StatusHotel): boolean {
   const r = calculatePoolScore(h);
-  return r.score != null && isRankedConfidence(r.confidence);
+  return r.score != null && hasNumberedPlace(r.confidence);
+}
+
+/**
+ * The one ranking order: Pool Score, then confidence (only on equal scores),
+ * then relevant pool reviews, then name. Confidence never changes the score.
+ */
+export function compareRanked(a: StatusHotel & { name?: string | null }, b: StatusHotel & { name?: string | null }): number {
+  const ra = calculatePoolScore(a);
+  const rb = calculatePoolScore(b);
+  const sa = ra.score ?? -1;
+  const sb = rb.score ?? -1;
+  if (sb !== sa) return sb - sa;
+  const ca = CONFIDENCE_ORDER[ra.confidence];
+  const cb = CONFIDENCE_ORDER[rb.confidence];
+  if (ca !== cb) return ca - cb;
+  if (rb.reviewCount !== ra.reviewCount) return rb.reviewCount - ra.reviewCount;
+  return (a.name ?? "").localeCompare(b.name ?? "");
 }
 export function isPreliminaryHotel(h: StatusHotel): boolean {
   const r = calculatePoolScore(h);

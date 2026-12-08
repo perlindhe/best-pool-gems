@@ -36,6 +36,9 @@ import {
   type ConfidenceLevel,
 } from "@/lib/evidence-score";
 
+/** Comment fetching stops once a hotel has this many relevant comments. */
+const COMMENT_FETCH_SKIP_AT = 3;
+
 export { EVIDENCE_TEST_GROUP, isEvidenceTestHotel } from "@/lib/evidence-score";
 import { EVIDENCE_TEST_GROUP } from "@/lib/evidence-score";
 
@@ -277,7 +280,7 @@ export async function ingestPoolComments(hotelId: string) {
   if (error) throw new Error(error.message);
   if (!hotel) throw new Error("Hotel not found");
 
-  // Credit saver: once a hotel already has enough relevant pool comments,
+  // Credit saver (unchanged threshold of three): once a hotel already has enough relevant pool comments,
   // re-fetching and re-classifying adds nothing — skip all external calls.
   const { count: relevantCount } = await supabaseAdmin
     .from("pool_comments")
@@ -285,7 +288,7 @@ export async function ingestPoolComments(hotelId: string) {
     .eq("hotel_id", hotelId)
     .eq("relevance", "pool")
     .eq("is_owner_content", false);
-  if ((relevantCount ?? 0) >= MIN_RELEVANT_COMMENTS) {
+  if ((relevantCount ?? 0) >= COMMENT_FETCH_SKIP_AT) {
     return { hotel: hotel.name, fetched: 0, stored: 0, duplicates: 0, skipped: "enough_comments" };
   }
 

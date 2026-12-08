@@ -101,6 +101,7 @@ export const rankingFiltersSchema = z.object({
   saltwater: z.boolean().optional(),
   verifiedOnly: z.boolean().optional(),
   poolSize: z.string().max(40).optional(),
+  confidence: z.enum(["high", "medium", "limited"]).optional(),
   limit: z.number().min(1).max(100).optional(),
   offset: z.number().min(0).optional(),
 });
@@ -128,4 +129,13 @@ export const listRankingFacets = createServerFn({ method: "GET" })
     }
     const scores = (hotels as unknown as RankedHotel[]).map((h) => h.pool_score_0_10 ?? 0);
     return { cities: Array.from(map.values()).sort((a, b) => b.count - a.count), maxScore: Math.max(0, ...scores) };
+  });
+
+/** Published hotels still awaiting a Pool Score — listed after the ranking. */
+export const listPendingScoreHotels = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ city: z.string().max(120).optional() }).parse(input ?? {}))
+  .handler(async ({ data }) => {
+    const { listPendingScoreHotels: list } = await import("@/server/canonical-hotels.server");
+    const hotels = await list(data.city ? { city: data.city } : {});
+    return { hotels: hotels as unknown as RankedHotel[] };
   });

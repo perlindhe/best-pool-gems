@@ -137,9 +137,9 @@ console.log("\n== Test scenario from the specification ==");
 
 console.log("\n== Missing data never becomes zero ==");
 {
-  const few = summarizeComments(makeComments(2, 0, 0), today);
-  check("under three comments -> null", scoreGuestSentiment(few), null);
-  check("minimum is three", MIN_RELEVANT_COMMENTS, 3);
+  const none = summarizeComments(makeComments(0, 0, 0), today);
+  check("no relevant comments -> null", scoreGuestSentiment(none), null);
+  check("minimum is one", MIN_RELEVANT_COMMENTS, 1);
   const three = summarizeComments(makeComments(3, 0, 0), today);
   check("exactly three comments -> scored", scoreGuestSentiment(three) !== null, true);
   check("heating unknown -> null", scoreHeating("not_confirmed"), null);
@@ -374,7 +374,7 @@ console.log("\n== QA blockers ==");
   check("missing approval is not a blocker", autoApprovalBlockers(good), []);
   check("low confidence blocks", canAutoApprove({ ...good, confidenceLevel: "pending" }), false);
   check("no score blocks", canAutoApprove({ ...good, totalPoints: null, scoreOutOfTen: null }), false);
-  check("too few comments block", canAutoApprove({ ...good, relevantComments: 2 }), false);
+  check("too few comments block", canAutoApprove({ ...good, relevantComments: 0 }), false);
   check("no official source blocks", canAutoApprove({ ...good, hasOfficialSource: false }), false);
   check("no independent source still approves", canAutoApprove({ ...good, independentSourceCount: 0 }), true);
   check("conflicts block", canAutoApprove({ ...good, hasConflicts: true }), false);
