@@ -40,10 +40,11 @@ for (const slug of SLUGS) {
   check(`${slug}: page loads`, res.status === 200, `status ${res.status}`);
 
   const heat = derived(page, "heating");
-  check(`${slug}: heating verdict is rendered`, heat.length > 0);
+  // Unknown heating is hidden from the main facts, so zero verdicts is allowed.
+  check(`${slug}: at most one heating fact`, heat.length <= 1);
   check(
     `${slug}: only one heating verdict`,
-    new Set(heat).size === 1,
+    new Set(heat).size <= 1,
     [...new Set(heat)].join(" vs "),
   );
 

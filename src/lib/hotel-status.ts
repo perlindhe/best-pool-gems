@@ -459,7 +459,7 @@ export function isPreliminaryHotel(h: StatusHotel): boolean {
 export const CONFIDENCE_LABEL: Record<ConfidenceLevel, string> = {
   high: "High confidence",
   medium: "Medium confidence",
-  limited: "Limited confidence",
+  limited: "Preliminary score",
   pending: "Pool Score pending",
 };
 
@@ -505,16 +505,112 @@ export function poolSummaryIssues(text: string | null | undefined): string[] {
  * text that fits in 180 characters. Null when no sentence fits.
  */
 export function cardPoolSummary(h: { why_included?: string | null; editorial_notes?: string | null }): string | null {
-  const src = (h.why_included ?? h.editorial_notes ?? "").replace(/\s+/g, " ").trim();
+  const src = cleanPublicText(h.why_included ?? h.editorial_notes ?? "");
   if (!src) return null;
-  const sentences = src.match(/[^.!?]+[.!?]+["”)]?/g) ?? [src];
+  const sentences = src.match(/[^.!?]+[.!?]+["”)]?/g) ?? [src.endsWith(".") ? src : `${src}.`];
   let out = "";
   for (const raw of sentences) {
     const next = (out + " " + raw.trim()).trim();
-    if (next.length > 180) break;
+    if (next.length > CARD_SUMMARY_MAX) break;
     out = next;
   }
   return out || null;
+}
+
+export const CARD_SUMMARY_MAX = 140;
+
+/**
+ * Tidies visitor-facing text: all-caps becomes sentence case, repeated words
+ * ("view view", "pool pool"), double spaces and double commas are removed.
+ */
+export function cleanPublicText(text: string): string {
+  let t = text.replace(/\s+/g, " ").trim();
+  if (!t) return "";
+  const letters = t.replace(/[^A-Za-z]/g, "");
+  if (letters.length > 8 && letters === letters.toUpperCase()) {
+    t = t.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase());
+  }
+  t = t
+    .replace(/\s*·\s*/g, ", ")
+    .replace(/;\s*/g, ", ")
+    .replace(/\b(\w+)(\s+\1\b)+/gi, "$1")
+    .replace(/,\s*,+/g, ",")
+    .replace(/\s+([,.])/g, "$1")
+    .replace(/ {2,}/g, " ")
+    .trim();
+  return t;
+}
+
+/** The one visitor-facing status label, shown once per card and under the score. */
+export function primaryStatusLabel(h: StatusHotel, pools?: StatusPool[]): string {
+  const status = calculateVerificationStatus(h, pools);
+  if (status === "no_active_pool" || status === "conflicting_data") return STATUS_COPY[status].label;
+  const r = calculatePoolScore(h);
+  if (r.score == null) return "Score pending";
+  if (r.confidence === "high" && r.factorsUsed >= 5 && status === "fully_verified") return "Fully verified";
+  if (r.confidence === "high" || r.confidence === "medium") return "Pool facts verified";
+  return "Preliminary score";
+}
+
+/** Fact keys whose published values contradict each other — never shown. */
+export function conflictingFactKeys(h: StatusHotel, pools?: StatusPool[]): Set<string> {
+  const keys = new Set<string>();
+  const shared = n(h.shared_pool_count);
+  if ((h.heated_state === "not_heated" && h.heated_pool === true) || h.heated_state === "conflicting") keys.add("heated");
+  if (h.season_state === "unknown" && h.year_round === true) keys.add("season");
+  if (h.adults_only === true && h.family_friendly === true) keys.add("audience");
+  if (h.pool_count != null && h.pool_count !== shared) keys.add("count");
+  if (pools && pools.length) {
+    if (calculatePoolCounts(pools).sharedSwimmingPools !== shared) keys.add("count");
+    const heating = calculateHeatingStatus(pools);
+    if (heating === "conflicting_heating_information" ||
+      (heating === "heated_pool_available" && (h.heated_state === "not_heated" || h.heated_pool === false))) keys.add("heated");
+    const season = calculateSeasonStatus(pools);
+    if (season.status === "conflicting" ||
+      ((season.status === "year_round_swimming_pool" || season.status === "year_round_spa_pool" || season.status === "mixed") && h.year_round === false)) keys.add("season");
+  }
+  return keys;
+}
+
+type FactHotel = StatusHotel & { pool_type?: string | null; pool_size?: string | null };
+
+/** Confirmed pool facts in priority order; unknown or conflicting facts are skipped. */
+export function poolFacts(h: FactHotel, pools?: StatusPool[]): { key: string; label: string; value: string }[] {
+  const bad = conflictingFactKeys(h, pools);
+  const out: { key: string; label: string; value: string }[] = [];
+  const type = (h.pool_type ?? "").toLowerCase();
+  if (!bad.has("heated") && (h.heated_state === "heated" || h.heated_pool === true)) out.push({ key: "heated", label: "Heating", value: "Heated" });
+  if (!bad.has("heated") && h.heated_state === "not_heated") out.push({ key: "heated", label: "Heating", value: "Not heated" });
+  const io = h.indoor && h.outdoor ? "Indoor + outdoor" : h.indoor ? "Indoor" : h.outdoor ? "Outdoor" : null;
+  if (io) out.push({ key: "io", label: "Setting", value: io });
+  const shared = n(h.shared_pool_count);
+  if (!bad.has("count") && shared > 0) out.push({ key: "count", label: "Shared pools", value: `${shared} shared pool${shared === 1 ? "" : "s"}` });
+  const feature = /rooftop/.test(type) ? "Rooftop" : /infinity/.test(type) ? "Infinity" : /beach/.test(type) ? "Beachfront" : null;
+  if (feature) out.push({ key: "feature", label: "Type", value: feature });
+  const size = publicValue(h.pool_size);
+  if (size) out.push({ key: "size", label: "Pool size", value: size });
+  if (/view/.test(type)) {
+    const m = type.match(/(sea|ocean|city|mountain|garden|lake)[ -]view/);
+    if (m && m[1]) out.push({ key: "view", label: "View", value: `${m[1][0]!.toUpperCase()}${m[1].slice(1)} view` });
+  }
+  if (!bad.has("season") && (h.season_state === "year_round" || h.year_round === true)) out.push({ key: "season", label: "Season", value: "Year-round" });
+  if (!bad.has("audience")) {
+    if (h.adults_only === true) out.push({ key: "audience", label: "Guests", value: "Adults-only" });
+    else if (h.family_friendly === true) out.push({ key: "audience", label: "Guests", value: "Family-friendly" });
+  }
+  return out;
+}
+
+/** Up to four facts for a ranking card. */
+export function cardFacts(h: FactHotel, pools?: StatusPool[]): string[] {
+  return poolFacts(h, pools).filter((f) => f.key !== "size").slice(0, 4).map((f) => f.value);
+}
+
+/** Up to six key facts for the hotel profile. */
+export function keyFacts(h: FactHotel, pools?: StatusPool[]) {
+  const order = ["heated", "io", "count", "size", "season", "view"];
+  const all = poolFacts(h, pools);
+  return order.flatMap((k) => all.filter((f) => f.key === k)).slice(0, 6);
 }
 
 type DisplayHotel = StatusHotel & {

@@ -8,26 +8,23 @@ import { listRankedHotels, listRankingFacets } from "@/lib/rankings.functions";
 import { HotelImage } from "@/components/HotelImage";
 
 const DISCOVERY_FILTERS = [
+  { label: "Heated pools", search: { heated: true } },
   { label: "Rooftop pools", search: { rooftop: true } },
-  { label: "Infinity edges", search: { infinity: true } },
-  { label: "Heated all year", search: { heated: true, yearRound: true } },
-  { label: "Adults-only", search: { adultsOnly: true } },
-  { label: "Family-friendly", search: { familyFriendly: true } },
-  { label: "Beachfront", search: { beachfront: true } },
+  { label: "Infinity pools", search: { infinity: true } },
   { label: "Indoor pools", search: { indoor: true } },
-  { label: "Year-round swimming", search: { yearRound: true } },
-  { label: "Large pools", search: { poolSize: "large" } },
-  { label: "Saltwater", search: { saltwater: true } },
-  { label: "Score 9+", search: { minScore: 9 } },
+  { label: "Family-friendly", search: { familyFriendly: true } },
 ] as const;
 
 export const Route = createFileRoute("/")({
   loader: async () => {
-    const [top, facets] = await Promise.all([
+    const [top, facets, ...filterTotals] = await Promise.all([
       listRankedHotels({ data: { limit: 6, verifiedOnly: true } }),
       listRankingFacets(),
+      ...DISCOVERY_FILTERS.map((f) => listRankedHotels({ data: { ...f.search, limit: 1 } })),
     ]);
-    return { top: top.hotels, total: top.total, cities: facets.cities.slice(0, 8) };
+    // Only filters that return at least one visible hotel are offered.
+    const filters = DISCOVERY_FILTERS.filter((_f, i) => (filterTotals[i]?.total ?? 0) > 0).map((f) => f.label);
+    return { top: top.hotels, total: top.total, cities: facets.cities.slice(0, 8), filters };
   },
   errorComponent: ({ error }) => (
     <div className="min-h-screen bg-background">
@@ -72,7 +69,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const latestGuides = [...guides].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
-  const { top, total, cities: dbCities } = Route.useLoaderData();
+  const { top, total, cities: dbCities, filters } = Route.useLoaderData();
 
   return (
     <div className="min-h-screen bg-background">
@@ -87,8 +84,8 @@ function Home() {
             The best <em className="font-normal text-primary">hotel pools</em>, ranked.
           </h1>
           <p className="mt-7 max-w-xl text-lg leading-relaxed text-muted-foreground">
-            Independent rankings and guides to the world's most beautiful hotel pools — in Barcelona,
-            Paris, London and New York. No sponsored placements.
+            Independent rankings and guides to exceptional hotel pools around the world. Every Pool
+            Score is based on pool-specific evidence, not the hotel as a whole.
           </p>
           <div className="mt-10 flex flex-wrap gap-3">
             <Link
@@ -141,7 +138,7 @@ function Home() {
           </div>
 
           <ul className="mt-8 flex flex-wrap gap-2">
-            {DISCOVERY_FILTERS.map((f) => (
+            {DISCOVERY_FILTERS.filter((f) => filters.includes(f.label)).map((f) => (
               <li key={f.label}>
                 <Link
                   to="/rankings"
@@ -152,6 +149,11 @@ function Home() {
                 </Link>
               </li>
             ))}
+            <li>
+              <Link to="/rankings" className="inline-block px-4 py-2 text-sm text-primary underline-offset-4 hover:underline">
+                View all filters →
+              </Link>
+            </li>
           </ul>
 
           {top.length > 0 && (

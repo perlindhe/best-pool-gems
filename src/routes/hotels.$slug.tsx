@@ -26,7 +26,13 @@ import {
   HEATING_COPY,
   STATUS_COPY,
   SCORE_PENDING_LABEL,
-  NOT_VERIFIED_LABEL,
+  calculatePoolScore,
+  cardPoolSummary,
+  cleanPublicText,
+  conflictingFactKeys,
+  keyFacts as keyFactsFor,
+  primaryStatusLabel,
+  SCORE_PENDING_SENTENCE,
   type StatusPool,
 } from "@/lib/hotel-status";
 import { formatVerifiedDate, publicReviewer } from "@/lib/reviewer";
@@ -41,6 +47,8 @@ import {
   GitCompareArrows,
 } from "lucide-react";
 import type { HotelPhoto } from "@/server/hotel-detail.server";
+import { useState } from "react";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/hotels/$slug")({
   loader: async ({ params }) => {
@@ -215,7 +223,26 @@ function HotelDetailPage() {
     hotel.pool_view ? `${hotel.pool_view} view` : null,
     hotel.pool_count && hotel.pool_count > 1 ? `${hotel.pool_count} pools` : null,
   ].filter((f): f is string => Boolean(f));
-  const gallery = noPool ? [] : photos.slice(1, 19);
+  const gallery = noPool ? [] : photos.slice(1);
+  const scoreResult = calculatePoolScore(hotel);
+  const summary = noPool ? null : cardPoolSummary(hotel);
+  const facts = noPool ? [] : keyFactsFor(hotel, poolRecords);
+  const conflicts = conflictingFactKeys(hotel, poolRecords);
+  const childrenValue = conflicts.has("audience") ? null :
+    hotel.children_allowed === true ? "Children welcome" : hotel.children_allowed === false ? "Not allowed at the pool" : null;
+  const practicalAll: { label: string; value: string | null; citation?: FactCitation | null }[] = [
+    { label: "Pool type", value: publicValue(hotel.pool_type) ? cleanPublicText(String(publicValue(hotel.pool_type))) : null },
+    { label: "Pool size", value: publicValue(hotel.pool_size) },
+    { label: "Heating", value: conflicts.has("heated") || heating === "heating_not_confirmed" || heating === "conflicting_heating_information" ? null : HEATING_COPY[heating], citation: heatingCitation },
+    { label: "Season", value: conflicts.has("season") || season.status === "not_confirmed" || season.status === "conflicting" ? null : season.sentence },
+    { label: "Opening hours", value: publicValue(hotel.pool_opening_hours), citation: hoursCitation },
+    { label: "Who can use the pool", value: hotel.guest_only === true ? "Hotel guests only" : hotel.day_pass_available === true ? "Guests and day-pass visitors" : null },
+    { label: "Children", value: childrenValue },
+    { label: "Best time to visit", value: publicValue(hotel.best_time) },
+    { label: "View from the pool", value: publicValue(hotel.pool_view) },
+  ];
+  const practical = practicalAll.filter((p) => p.value != null);
+  const missingLabels = practicalAll.filter((p) => p.value == null).map((p) => p.label);
   const sources = hotel.sources_used ?? [];
   const google = sources.find((s) => s.source === "google");
   const tripadvisor = sources.find((s) => s.source === "tripadvisor");
@@ -252,356 +279,80 @@ function HotelDetailPage() {
           <h1 className="mt-3 font-display text-[clamp(3rem,9vw,7rem)] leading-[0.9] tracking-tight text-on-image">
             {hotel.name}
           </h1>
-          {hotel.pool_type && (
-            <p className="mt-4 text-sm uppercase tracking-[0.25em] text-on-image/85">
-              {hotel.pool_type}
-              {hotel.best_time ? ` · best ${hotel.best_time}` : ""}
-            </p>
-          )}
 
-          {/* Trust + key pool facts, above the fold */}
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <VerificationBadge hotel={hotel} pools={poolRecords} />
-            {hotel.verification_method && hotel.verification_method !== "research_pending" && (
-              <VerificationMethodBadge method={hotel.verification_method} />
-            )}
-            {hotel.meta_rating_0_100 != null && (
-              <span className="inline-flex items-center gap-1.5 rounded-sm border border-primary/60 bg-background/90 px-2.5 py-1 text-[10px] uppercase tracking-[0.18em] text-primary">
-                Meta rating {Math.round(hotel.meta_rating_0_100)}/100
-              </span>
+        </div>
+      </section>
+
+      {/* Pool Score — the most prominent number on the page */}
+      <section className="mx-auto max-w-6xl px-6 pt-10">
+        <div className="grid gap-6 rounded-lg border border-border/60 bg-surface/40 p-6 md:grid-cols-[auto_minmax(0,1fr)] md:p-8">
+          <div data-derived="status" data-status={status} className="md:border-r md:border-border/50 md:pr-8">
+            {score != null ? (
+              <p className="font-display text-6xl leading-none text-primary md:text-7xl">
+                {score.toFixed(1)}<span className="text-2xl text-muted-foreground">/10</span>
+              </p>
+            ) : null}
+            <p className="mt-2 text-[10px] uppercase tracking-[0.3em] text-muted-foreground">Pool Score</p>
+            <p className="mt-3 text-base font-medium text-foreground">{primaryStatusLabel(hotel, poolRecords)}</p>
+            {score != null ? (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {scoreResult.factorsUsed} of 5 factors · {scoreResult.reviewCount} pool review{scoreResult.reviewCount === 1 ? "" : "s"}
+              </p>
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">{SCORE_PENDING_SENTENCE}</p>
             )}
           </div>
-          {keyFacts.length > 0 && (
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {keyFacts.map((f) => (
-                <li
-                  key={f}
-                  className="rounded-full border border-border/70 bg-background/90 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-foreground/85 backdrop-blur"
-                >
-                  {f}
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="min-w-0">
+            {summary && <p className="text-base leading-relaxed text-foreground/90">{summary}</p>}
+            {!noPool && poolSummary && <p className="mt-3 text-sm text-foreground/80">{poolSummary}</p>}
+            <p className="mt-3 text-sm text-muted-foreground">
+              Reviewed by{" "}
+              <Link to="/editors/$slug" params={{ slug: publicReviewer(hotel.verified_by).slug }} className="text-primary hover:underline">
+                {publicReviewer(hotel.verified_by).name}
+              </Link>
+              {formatVerifiedDate(hotel.last_verified_date) ? ` · Last verified: ${formatVerifiedDate(hotel.last_verified_date)}` : ""}
+            </p>
+            {hotel.meta_rating_0_100 != null && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Hotel rating: {Math.round(hotel.meta_rating_0_100)}/100
+                {google ? ` · Google ${(google.normalized / 20).toFixed(1)}` : ""}
+                {tripadvisor ? ` · Tripadvisor ${(tripadvisor.normalized / 20).toFixed(1)}` : ""}
+              </p>
+            )}
+          </div>
         </div>
       </section>
 
-      {/* Data status box — what we know and how well it is documented */}
-      <section className="mx-auto max-w-6xl px-6 pt-10">
-        <div className="rounded-lg border border-border/60 bg-surface/40 p-6 md:p-8">
-          <p
-            data-derived="status"
-            data-status={status}
-            className="text-xs uppercase tracking-[0.3em] text-primary"
-          >
-            {STATUS_COPY[status].label}
-          </p>
-          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-foreground/90">
-            {STATUS_COPY[status].sentence}
-          </p>
-          <dl className="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-            {!noPool && (
-              <PracticalFact label="Pools documented" value={poolSummary} />
-            )}
-            {!noPool && (
+      {/* Key pool facts — only confirmed values, layout adapts to how many */}
+      {!noPool && facts.length > 0 && (
+        <section className="mx-auto max-w-6xl px-6 pt-10">
+          <SectionHeading icon={Waves} eyebrow="Key pool facts" title="The pool at a glance" />
+          <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 md:grid-cols-3">
+            {facts.map((f) => (
               <PracticalFact
-                label="Heating"
-                value={HEATING_COPY[heating]}
-                data-derived="heating"
-                data-heating={heating}
+                key={f.key}
+                label={f.label}
+                value={f.value}
+                {...(f.key === "heated" ? { citation: heatingCitation, "data-derived": "heating", "data-heating": heating } : {})}
               />
-            )}
-            {!noPool && <PracticalFact label="Season" value={season.sentence} />}
-            <PracticalFact
-              label="Last verified"
-              value={formatVerifiedDate(hotel.last_verified_date) ?? NOT_VERIFIED_LABEL}
-            />
-            <PracticalFact label="Reviewed by" value={publicReviewer(hotel.verified_by).name} />
-            <PracticalFact
-              label="Pool Score"
-              value={
-                score != null
-                    ? `${score.toFixed(1)} / 10${formatScoreDate(hotel.pool_score_updated_at) ? ` · recalculated ${formatScoreDate(hotel.pool_score_updated_at)}` : ""}`
-                    : SCORE_PENDING_LABEL
-              }
-            />
-            <PracticalFact
-              label="Included in rankings"
-              value={gate.can_rank ? "Yes" : "No"}
-            />
+            ))}
           </dl>
-        </div>
-      </section>
-
-      {usesEvidenceScore && (
-        <section className="mx-auto max-w-6xl px-6 pt-12">
-          <EvidenceScorePanel record={evidence} lastVerified={hotel.last_verified_date} />
         </section>
       )}
 
-      {/* Scores at-a-glance */}
-      <section className="mx-auto max-w-6xl px-6 py-12">
-        <div className="grid gap-4 rounded-lg border border-border/60 bg-surface/50 p-6 md:grid-cols-2 md:p-8">
-          {hotel.meta_rating_0_100 != null && (
-            <ScoreBlock
-              label="Meta rating — blended guest ratings"
-              value={Math.round(hotel.meta_rating_0_100).toString()}
-              suffix="/100"
-              big
-            />
-          )}
-          <div className="flex flex-col justify-center gap-2 text-xs uppercase tracking-[0.18em]">
-            {google && (
-              <SourceBadge label="Google" rating={google.normalized} count={google.rating_count} />
-            )}
-            {tripadvisor && (
-              <SourceBadge
-                label="TripAdvisor"
-                rating={tripadvisor.normalized}
-                count={tripadvisor.rating_count}
-              />
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Heated pool spotlight — never shown without a confirmed pool */}
-      {!noPool && (
-      <HeatedPoolPanel
-        hotelName={hotel.name}
-        heating={heating}
-        seasonSentence={season.sentence}
-        pools={poolRecords}
-        quotes={quotes}
-        status={status}
-        lastVerifiedDate={hotel.last_verified_date}
-        officialUrl={hotel.official_url ?? hotel.website_url}
-      />
-      )}
-
-      {/* Facts + text on the left, gallery on the right */}
-      <section className="mx-auto max-w-7xl px-6 pb-16">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
-          {/* Left column */}
-          <div>
-            {/* Pool facts */}
-            <SectionHeading
-              icon={Waves}
-              eyebrow="Pool facts"
-              title="What we know about the pool"
-              description="Every fact below comes from the hotel's own website, Google, TripAdvisor or guest reviews — with the source noted where we have one."
-            />
-            <div className="mt-6 overflow-hidden rounded-lg border border-border/60 bg-surface/50">
-              {photos[1]?.url && (
-                <img
-                  src={photos[1].url}
-                  alt={`Pool detail at ${hotel.name}`}
-                  width={1200}
-                  height={624}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-40 w-full object-cover md:h-52"
-                />
-              )}
-              <div className="p-6 md:p-8">
-                <PoolRecordsPanel
-                  pools={pools}
-                  officialUrls={officialUrls}
-                  counts={{
-                    shared_pool_count: hotel.shared_pool_count,
-                    spa_pool_count: hotel.spa_pool_count,
-                    kids_pool_count: hotel.kids_pool_count,
-                    plunge_pool_count: hotel.plunge_pool_count,
-                    private_pool_count: hotel.private_pool_count,
-                    jacuzzi_count: hotel.jacuzzi_count,
-                  }}
-                  heatedState={
-                    heating === "heated_pool_available"
-                      ? "heated"
-                      : heating === "no_heated_pool"
-                        ? "not_heated"
-                        : "unknown"
-                  }
-                />
-                {noPool && (
-                  <p className="text-sm text-muted-foreground">
-                    {STATUS_COPY.no_active_pool.sentence}
-                  </p>
-                )}
-                {pools.length === 0 && !noPool && (
-                  <p className="mb-4 text-sm text-muted-foreground">
-                    We have not yet documented the individual pools at this hotel. Nothing below is
-                    estimated — missing details are shown as not confirmed.
-                  </p>
-                )}
-                
-              </div>
-            </div>
-
-            {/* Practical information — "Not confirmed" wherever we lack a source */}
-            <div className="mt-8 overflow-hidden rounded-lg border border-border/60 bg-surface/40">
-              <div className="p-6 md:p-8">
-                <p className="text-xs uppercase tracking-[0.3em] text-primary">
-                  Practical pool information
-                </p>
-                <dl className="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-                  <PracticalFact label="Pools" value={poolSummary} />
-                  <PracticalFact label="Pool type" value={publicValue(hotel.pool_type)} />
-                  <PracticalFact label="Pool size" value={publicValue(hotel.pool_size)} />
-                   <PracticalFact label="Heating" value={HEATING_COPY[heating]} citation={heatingCitation} />
-                  <PracticalFact label="Season" value={season.sentence} />
-                   <PracticalFact label="Opening hours" value={publicValue(hotel.pool_opening_hours)} citation={hoursCitation} />
-                  <PracticalFact
-                    label="Who can use the pool"
-                    value={
-                      hotel.guest_only === true
-                        ? "Hotel guests only"
-                        : hotel.day_pass_available === true
-                          ? "Guests and day-pass visitors"
-                          : null
-                    }
-                  />
-                  <PracticalFact
-                    label="Day pass"
-                    value={
-                      hotel.day_pass_available === true
-                        ? "Available"
-                        : hotel.day_pass_available === false
-                          ? "Not available"
-                          : null
-                    }
-                  />
-                  <PracticalFact
-                    label="Children"
-                    value={
-                      hotel.adults_only === true
-                        ? "Adults only"
-                        : hotel.children_allowed === true
-                          ? "Children welcome"
-                          : hotel.children_allowed === false
-                            ? "Not allowed at the pool"
-                            : null
-                    }
-                  />
-                  <PracticalFact label="Best time to visit" value={hotel.best_time} />
-                  <PracticalFact label="View from the pool" value={hotel.pool_view} />
-                </dl>
-                <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
-                  "Not confirmed" means we have not yet seen this detail in the hotel's own
-                  material or in a second independent source. We never estimate it.
-                </p>
-              </div>
-            </div>
-
-            {/* Meta rating breakdown */}
-            <div className="mt-14">
-              <SectionHeading
-                icon={BarChart3}
-                eyebrow="Behind the numbers"
-                title="How the meta rating is built"
-                description="The meta rating is a weighted blend of every guest-rating source we track, weighted by review volume and recency."
-              />
-              <div className="mt-6">
-                <MetaRatingBreakdown
-                  metaRating={hotel.meta_rating_0_100}
-                  confidence={hotel.confidence_0_100}
-                  sources={sources}
-                />
-              </div>
-            </div>
-
-            {/* Editorial */}
-            <div className="mt-14 max-w-3xl">
-              {hotel.editorial_notes && (
-                <>
-                  <div className="flex items-center gap-4">
-                    <SectionIcon icon={PenLine} />
-                    <p className="text-xs uppercase tracking-[0.3em] text-primary">Editor's note</p>
-                  </div>
-                  <p className="mt-5 font-display text-2xl leading-snug tracking-wide text-foreground/95 md:text-3xl">
-                    {hotel.editorial_notes}
-                  </p>
-                </>
-              )}
-              <div className="mt-8 flex flex-wrap items-center gap-4">
-                <CheckAvailability url={bookingUrlFor(hotel)} />
-                <OfficialSiteLink url={hotel.official_url ?? hotel.website_url} />
-              </div>
-              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                {verificationMethodDetail(hotel.verification_method)} Booking links may earn us a
-                commission; they never influence the ranking order.
-              </p>
-            </div>
-          </div>
-
-          {/* Right column — gallery */}
-          {gallery.length > 0 && (
-            <aside className="lg:sticky lg:top-24 lg:self-start">
-              <SectionHeading icon={Images} eyebrow="Gallery" title="More from the property" />
-              <div className="mt-6 grid grid-cols-2 gap-3 lg:max-h-[70vh] lg:overflow-y-auto lg:pr-1">
-                {gallery.map((p: HotelPhoto, i: number) => (
-                  <figure
-                    key={i}
-                    className="group overflow-hidden rounded-lg border border-border/50 bg-surface/40"
-                  >
-                    <img
-                      src={p.url}
-                      alt={`${hotel.name} — photo ${i + 2}`}
-                      width={800}
-                      height={600}
-                      loading="lazy"
-                      decoding="async"
-                      className="aspect-[4/3] w-full object-cover transition duration-700 group-hover:scale-[1.03]"
-                    />
-                    {p.attribution && (
-                      <figcaption className="px-2 py-1.5 text-[9px] uppercase tracking-[0.18em] text-muted-foreground">
-                        © {p.attribution}
-                      </figcaption>
-                    )}
-                  </figure>
-                ))}
-              </div>
-              <p className="mt-4 text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
-                Photos via Google, TripAdvisor and the hotel's own website
-              </p>
-            </aside>
-          )}
-        </div>
-      </section>
-
-
-      {/* Pool quotes from guests */}
+      {/* What guests say */}
       {quotes.length > 0 && (
-        <section className="mx-auto max-w-7xl px-6 pb-20">
-          <SectionHeading
-            icon={Quote}
-            eyebrow="What guests say about the pool"
-            title="In their own words"
-          />
+        <section className="mx-auto max-w-7xl px-6 pt-16">
+          <SectionHeading icon={Quote} eyebrow="What guests say" title="In their own words" />
           <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {quotes.slice(0, 6).map((q, i) => (
-              <figure
-                key={i}
-                className="relative flex flex-col rounded-2xl border border-border/60 bg-surface/50 p-7 shadow-elegant"
-              >
-                <span
-                  aria-hidden
-                  className="font-display text-7xl leading-none text-primary/40"
-                >
-                  &ldquo;
-                </span>
-                <blockquote className="mt-2 flex-1 text-base leading-relaxed text-foreground/90">
-                  {q.quote}
-                </blockquote>
-                <figcaption className="mt-5 flex items-center justify-between text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
+            {quotes.slice(0, 3).map((q, i) => (
+              <figure key={i} className="relative flex flex-col rounded-2xl border border-border/60 bg-surface/50 p-7 shadow-elegant">
+                <span aria-hidden className="font-display text-7xl leading-none text-primary/40">&ldquo;</span>
+                <blockquote className="mt-2 flex-1 text-base leading-relaxed text-foreground/90">{q.quote}</blockquote>
+                <figcaption className="mt-5 flex items-center justify-between text-xs text-muted-foreground">
                   <span>{q.author ? `— ${q.author}` : "— Verified guest"}</span>
                   {q.source_url ? (
-                    <a
-                      href={q.source_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary hover:underline"
-                    >
+                    <a href={q.source_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                       {sourceLabel(q.source)} ↗
                     </a>
                   ) : (
@@ -613,40 +364,92 @@ function HotelDetailPage() {
           </div>
         </section>
       )}
-
-      {/* All pool comments, positive and negative */}
       <PoolSentimentPanel hotelName={hotel.name} quotes={quotes} />
 
+      {/* Photos — six shown, the rest in a gallery */}
+      {gallery.length > 0 && (
+        <section className="mx-auto max-w-7xl px-6 pb-12">
+          <SectionHeading icon={Images} eyebrow="Photos" title="The pool and property" />
+          <PhotoGallery photos={gallery} hotelName={hotel.name} />
+        </section>
+      )}
 
-
+      {/* Sources and methodology — details collapsed by default */}
+      <section className="mx-auto max-w-6xl space-y-3 px-6 pb-8">
+        <SectionHeading icon={BarChart3} eyebrow="Sources and methodology" title="Behind the numbers" />
+        {usesEvidenceScore && (
+          <Collapsible title="How this score was calculated">
+            <EvidenceScorePanel record={evidence} lastVerified={hotel.last_verified_date} />
+          </Collapsible>
+        )}
+        {!noPool && missingLabels.length > 0 && (
+          <Collapsible title="Missing or unverified information">
+            <p className="text-sm text-muted-foreground">
+              We have not yet confirmed these details in the hotel's own material or a second independent source. We never estimate them.
+            </p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-foreground/85">
+              {missingLabels.map((m) => <li key={m}>{m}</li>)}
+            </ul>
+          </Collapsible>
+        )}
+        {!noPool && (
+          <Collapsible title="Detailed pool specifications">
+            <PoolRecordsPanel
+              pools={pools}
+              officialUrls={officialUrls}
+              counts={{
+                shared_pool_count: hotel.shared_pool_count,
+                spa_pool_count: hotel.spa_pool_count,
+                kids_pool_count: hotel.kids_pool_count,
+                plunge_pool_count: hotel.plunge_pool_count,
+                private_pool_count: hotel.private_pool_count,
+                jacuzzi_count: hotel.jacuzzi_count,
+              }}
+              heatedState={heating === "heated_pool_available" ? "heated" : heating === "no_heated_pool" ? "not_heated" : "unknown"}
+            />
+            {practical.length > 0 && (
+              <dl className="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                {practical.map((p) => (
+                  <PracticalFact key={p.label} label={p.label} value={p.value} {...(p.citation !== undefined ? { citation: p.citation } : {})} />
+                ))}
+              </dl>
+            )}
+          </Collapsible>
+        )}
+        {hotel.meta_rating_0_100 != null && (
+          <Collapsible title="How the hotel rating is calculated">
+            <MetaRatingBreakdown metaRating={hotel.meta_rating_0_100} confidence={hotel.confidence_0_100} sources={sources} />
+          </Collapsible>
+        )}
+      </section>
+      {noPool && (
+        <section className="mx-auto max-w-6xl px-6 pb-8">
+          <p className="text-sm text-muted-foreground">{STATUS_COPY.no_active_pool.sentence}</p>
+        </section>
+      )}
 
       {/* Sources & verification */}
-      <section className="mx-auto max-w-6xl px-6 pb-20">
-        <div className="rounded-lg border border-border/60 bg-surface/40 p-6 md:p-8">
-          <div className="flex items-start gap-4">
+      <section className="mx-auto max-w-6xl px-6 pb-12">
+        <details className="group rounded-lg border border-border/60 bg-surface/40 p-6 md:p-8">
+          <summary className="flex cursor-pointer list-none items-start gap-4">
             <SectionIcon icon={ShieldCheck} />
             <div>
               <p className="text-xs uppercase tracking-[0.3em] text-primary">
                 Sources &amp; verification
               </p>
               <h2 className="mt-2 font-display text-2xl tracking-wide md:text-3xl">
-                How we verified this pool
+                Sources and verification
               </h2>
             </div>
-          </div>
+            <span aria-hidden className="ml-auto text-primary transition group-open:rotate-45">+</span>
+          </summary>
           <div className="mt-5 grid gap-6 md:grid-cols-2">
             <div>
               <p className="text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
                 Last verified
               </p>
               <p className="mt-2 text-base text-foreground">
-                {hotel.last_verified_date
-                  ? new Date(hotel.last_verified_date).toLocaleDateString("en-GB", {
-                      day: "2-digit",
-                      month: "long",
-                      year: "numeric",
-                    })
-                  : "Not recorded yet."}
+                {formatVerifiedDate(hotel.last_verified_date) ?? "Not recorded yet."}
               </p>
               {!noPool && hotel.why_included && (
                 <>
@@ -756,7 +559,24 @@ function HotelDetailPage() {
               </p>
             </div>
           </div>
+        </details>
+      </section>
+
+      {/* Booking */}
+      <section className="mx-auto max-w-6xl px-6 pb-20">
+        {hotel.editorial_notes && (
+          <p className="max-w-3xl font-display text-2xl leading-snug tracking-wide text-foreground/95 md:text-3xl">
+            {cleanPublicText(hotel.editorial_notes)}
+          </p>
+        )}
+        <div className="mt-8 flex flex-wrap items-center gap-4">
+          <CheckAvailability url={bookingUrlFor(hotel)} />
+          <OfficialSiteLink url={hotel.official_url ?? hotel.website_url} />
         </div>
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+          {verificationMethodDetail(hotel.verification_method)} Booking links may earn us a
+          commission; they never influence the ranking order.
+        </p>
       </section>
 
       {/* Compared with — only renders for hotels with curated comparisons */}
@@ -838,12 +658,13 @@ function PracticalFact({
   citation?: FactCitation | null;
 } & React.HTMLAttributes<HTMLDivElement>) {
   const confirmed = value !== null && value !== undefined && `${value}`.trim() !== "";
+  if (!confirmed) return null;
   return (
     <div className="border-b border-border/40 pb-3" {...rest}>
       <dt className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground">{label}</dt>
       <dd className={confirmed ? "mt-1 text-sm text-foreground" : "mt-1 text-sm text-muted-foreground/70"}>
-        {confirmed ? value : "Not verified"}
-        {confirmed && citation !== undefined && <FactSource citation={citation} />}
+        {value}
+        {citation !== undefined && <FactSource citation={citation} />}
       </dd>
     </div>
   );
@@ -903,3 +724,55 @@ function sourceLabel(s: string) {
   return s;
 }
 
+function Collapsible({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-lg border border-border/60 bg-surface/40">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 text-base font-medium text-foreground md:px-6">
+        {title}
+        <span aria-hidden className="text-primary transition group-open:rotate-45">+</span>
+      </summary>
+      <div className="px-5 pb-6 md:px-6">{children}</div>
+    </details>
+  );
+}
+
+function PhotoGallery({ photos, hotelName }: { photos: HotelPhoto[]; hotelName: string }) {
+  const [broken, setBroken] = useState<Set<string>>(() => new Set());
+  const working = photos.filter((p) => !broken.has(p.url));
+  const markBroken = (url: string) => setBroken((prev) => new Set(prev).add(url));
+  const shown = working.slice(0, 6);
+  const tile = (p: HotelPhoto, i: number) => (
+    <figure key={p.url} className="overflow-hidden rounded-lg border border-border/50 bg-surface/40">
+      <img
+        src={p.url}
+        alt={`${hotelName} — photo ${i + 1}`}
+        width={800}
+        height={600}
+        loading="lazy"
+        decoding="async"
+        onError={() => markBroken(p.url)}
+        className="aspect-[4/3] w-full object-cover"
+      />
+      {p.attribution && <figcaption className="px-2 py-1.5 text-[10px] text-muted-foreground">© {p.attribution}</figcaption>}
+    </figure>
+  );
+  return (
+    <>
+      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3">{shown.map(tile)}</div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">Photos via Google, Tripadvisor and the hotel's own website</p>
+        {working.length > 6 && (
+          <Dialog>
+            <DialogTrigger className="rounded-md border border-primary/60 px-4 py-2 text-sm text-primary hover:bg-primary hover:text-primary-foreground">
+              View all photos ({working.length})
+            </DialogTrigger>
+            <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
+              <DialogTitle>{hotelName} — all photos</DialogTitle>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">{working.map(tile)}</div>
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+    </>
+  );
+}

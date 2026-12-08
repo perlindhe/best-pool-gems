@@ -1,0 +1,29 @@
+#!/usr/bin/env bun
+/** Status labels, conflict hiding and card text rules. Run: bun scripts/qa-visual-labels.mjs */
+import { primaryStatusLabel, conflictingFactKeys, cardFacts, keyFacts, cardPoolSummary, cleanPublicText, CONFIDENCE_LABEL } from "/dev-server/src/lib/hotel-status.ts";
+
+let pass = 0, fail = 0;
+const check = (name, ok) => { ok ? pass++ : fail++; console.log(`  ${ok ? "ok  " : "FAIL"} ${name}`); };
+const base = {
+  slug: "x", pool_score_approved: true, shared_pool_count: 1, pool_count: 1, pool_review_count: 12,
+  official_url: "https://h.example", secondary_source_url: "https://s.example", last_verified_date: "2026-09-16", indoor: false, outdoor: true,
+  ps_sentiment_points: 30, ps_heating_points: 15, ps_pool_count_points: 6, ps_pool_size_points: null, ps_recognition_points: null,
+};
+const h = (o = {}) => ({ ...base, ...o });
+
+check("limited → Preliminary score", primaryStatusLabel(h({ pool_review_count: 3, ps_heating_points: null, ps_recognition_points: 5 })) === "Preliminary score");
+check("pending → Score pending", primaryStatusLabel(h({ pool_score_approved: false })) === "Score pending");
+check("medium → Pool facts verified", primaryStatusLabel(h({ ps_pool_size_points: 10 })) === "Pool facts verified");
+check("limited never Fully verified", primaryStatusLabel(h({ pool_review_count: 3 })) !== "Fully verified");
+check("public limited label renamed", CONFIDENCE_LABEL.limited === "Preliminary score");
+check("heated + not heated → conflict", conflictingFactKeys(h({ heated_state: "not_heated", heated_pool: true })).has("heated"));
+check("conflicting heating hidden from facts", !cardFacts(h({ heated_state: "not_heated", heated_pool: true })).some((f) => /heated/i.test(f)));
+check("adults-only + family → hidden", !cardFacts(h({ adults_only: true, family_friendly: true })).some((f) => /adults|family/i.test(f)));
+check("card facts max 4 in priority order", JSON.stringify(cardFacts(h({ heated_state: "heated", indoor: true, pool_type: "Rooftop infinity", year_round: true, adults_only: true }))) === JSON.stringify(["Heated", "Indoor + outdoor", "1 shared pool", "Rooftop"]));
+check("key facts max 6, only known", keyFacts(h()).every((f) => f.value && f.value !== "Not verified"));
+check("repeated words removed", cleanPublicText("Sea view view and pool pool,, here") === "Sea view and pool, here");
+check("all caps becomes sentence case", !/[A-Z]{4}/.test(cleanPublicText("PRIVATE PLUNGE POOLS AND INDOOR HEATED SPA POOL")));
+const long = cardPoolSummary({ why_included: "A calm rooftop pool with sweeping sea views over the old town. ".repeat(4) });
+check("card summary ≤140 chars and ends a sentence", long != null && long.length <= 140 && /[.!?]$/.test(long));
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

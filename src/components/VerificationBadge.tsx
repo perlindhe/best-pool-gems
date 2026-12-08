@@ -1,17 +1,10 @@
 import {
   calculateVerificationStatus,
-  STATUS_COPY,
+  primaryStatusLabel,
   type HotelStatus,
   type StatusHotel,
   type StatusPool,
 } from "@/lib/hotel-status";
-
-function formatDate(date?: string | null) {
-  if (!date) return null;
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-}
 
 const TONE: Record<HotelStatus, { icon: string; tone: string }> = {
   fully_verified: { icon: "✓", tone: "border-primary/60 text-primary" },
@@ -39,18 +32,15 @@ export function VerificationBadge({
   className?: string;
 }) {
   const status = calculateVerificationStatus(hotel, pools);
-  const when = formatDate(date ?? hotel.last_verified_date);
+  void date;
   const { icon, tone } = TONE[status];
-  const label =
-    status === "fully_verified" && when
-      ? `Fully verified ${when}`
-      : STATUS_COPY[status].label;
+  const label = primaryStatusLabel(hotel, pools);
 
   return (
     <span
       data-derived="status"
       data-status={status}
-      className={`inline-flex items-center gap-1.5 rounded-sm border bg-background/90 px-2.5 py-1 text-[10px] uppercase tracking-[0.18em] ${tone} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-sm border bg-background/90 px-2.5 py-1 text-xs font-medium ${tone} ${className}`}
     >
       <span aria-hidden>{icon}</span>
       {label}

@@ -1,10 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { bookingUrlFor } from "@/lib/booking-url";
 import { HotelImage } from "@/components/HotelImage";
-import { CheckAvailability } from "@/components/BookingCTA";
-import { VerificationBadge } from "@/components/VerificationBadge";
 import { useState } from "react";
-import { poolScoreValue, cardPoolSummary, SCORE_PENDING_LABEL, type StatusHotel } from "@/lib/hotel-status";
+import { poolScoreValue, cardPoolSummary, cardFacts, primaryStatusLabel, type StatusHotel } from "@/lib/hotel-status";
 
 /** Canonical record fields a listing card needs. One hotel = one record. */
 export type CardHotel = StatusHotel & {
@@ -42,6 +40,8 @@ export function HotelCard({ hotel, rank }: { hotel: CardHotel; rank: number }) {
   const bookingUrl = bookingUrlFor(hotel);
   const score = poolScoreValue(hotel);
   const blurb = cardPoolSummary(hotel);
+  const facts = cardFacts(hotel);
+  const status = primaryStatusLabel(hotel);
   if (!photoUrl) return null;
 
   return (
@@ -83,37 +83,31 @@ export function HotelCard({ hotel, rank }: { hotel: CardHotel; rank: number }) {
                 {hotel.name}
               </Link>
             </h3>
-            {score != null ? (
-              <span className="font-display text-2xl text-primary">{score.toFixed(1)}</span>
-            ) : (
-              <span className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
-                {SCORE_PENDING_LABEL}
-              </span>
-            )}
           </div>
-          <p className="mt-1 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-            {[hotel.neighborhood, hotel.pool_type].filter(Boolean).join(" · ") || hotel.city}
+          <p className="mt-1 text-sm text-muted-foreground">
+            {[hotel.neighborhood, hotel.city].filter(Boolean).join(", ")}
           </p>
-          {blurb && (
-            <p className="mt-4 max-w-2xl text-base leading-relaxed text-foreground/90">{blurb}</p>
-          )}
-          <div className="mt-5 flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.18em]">
-            <VerificationBadge hotel={hotel} />
-            {hotel.meta_rating_0_100 != null && (
-              <span className="text-muted-foreground">
-                Meta rating {(hotel.meta_rating_0_100 / 10).toFixed(1)}/10
-              </span>
+          <p className="mt-3 text-sm">
+            {score != null && <span className="font-display text-2xl text-primary">{score.toFixed(1)}/10</span>}
+            <span className={score != null ? "ml-2 text-muted-foreground" : "text-muted-foreground"}>
+              {score != null ? `· ${status}` : status}
+            </span>
+          </p>
+          {blurb && <p className="mt-3 max-w-2xl text-base leading-relaxed text-foreground/90">{blurb}</p>}
+          {facts.length > 0 && <p className="mt-2 text-sm text-muted-foreground">{facts.join(" · ")}</p>}
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <span className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground">View pool review</span>
+            {hotel.official_url && (
+              <a href={hotel.official_url} target="_blank" rel="noopener noreferrer" className="relative z-10 text-muted-foreground underline-offset-4 hover:underline">
+                Official website
+              </a>
             )}
-            {hotel.price_from_eur != null && (
-              <span className="text-muted-foreground">From €{hotel.price_from_eur}</span>
+            {bookingUrl && (
+              <a href={bookingUrl} target="_blank" rel="sponsored noopener noreferrer" className="relative z-10 text-muted-foreground underline-offset-4 hover:underline">
+                Check availability
+              </a>
             )}
-            <span className="ml-auto text-primary">View hotel →</span>
           </div>
-          {bookingUrl && (
-            <div className="relative z-10 mt-5">
-              <CheckAvailability url={bookingUrl} size="sm" />
-            </div>
-          )}
         </div>
       </div>
     </article>

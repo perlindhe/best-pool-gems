@@ -53,7 +53,7 @@ check("10 pending: no score, no ranking place", calculatePoolScore(pending).scor
 // 11. No image -> hidden
 check("11 hotel without image hidden", canDisplayHotel(display({ hero_photo_url: null })).missingFields.includes("heroImage"));
 // 12. Invalid pool summary -> hidden
-check("12 'sea view view' summary hidden", !canDisplayHotel(display({ why_included: "A pool with a sea view view over the bay." })).canDisplay);
+check("12 'sea view view' is cleaned before display", cardPoolSummary({ why_included: "A pool with a sea view view over the bay." }) === "A pool with a sea view over the bay.");
 check("12b short summary hidden", !canDisplayHotel(display({ why_included: "Nice pool." })).canDisplay);
 // 13–15. Missing values never shown
 check("13 empty / unknown / not verified are missing", ["", "  ", "unknown", "Not verified"].every(isMissingValue));

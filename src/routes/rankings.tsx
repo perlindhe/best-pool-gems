@@ -1,12 +1,10 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { bookingUrlFor } from "@/lib/booking-url";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { PoolFactsTable } from "@/components/PoolFactsTable";
-import { CheckAvailability } from "@/components/BookingCTA";
-import { VerificationBadge } from "@/components/VerificationBadge";
 import { listRankedHotels, listRankingFacets, type RankedHotel } from "@/lib/rankings.functions";
-import { poolScoreValue, isMainRankingHotel, isPreliminaryHotel, calculatePoolScore, CONFIDENCE_LABEL, scoreBasisSentence } from "@/lib/hotel-status";
+import { poolScoreValue, isMainRankingHotel, isPreliminaryHotel, calculatePoolScore, primaryStatusLabel, cardPoolSummary, cardFacts } from "@/lib/hotel-status";
 
 const PAGE_SIZE = 24;
 
@@ -67,9 +65,9 @@ export const Route = createFileRoute("/rankings")({
     for (const t of TOGGLES) if (rest[t.key]) filters[t.key] = true;
     const [result, facets] = await Promise.all([
       listRankedHotels({ data: filters }),
-      listRankingFacets(),
+      listRankingFacets({ data: Object.fromEntries(Object.entries(filters).filter(([k]) => k !== "city")) }),
     ]);
-    return { ...result, cities: facets.cities, page };
+    return { ...result, cities: facets.cities, maxScore: facets.maxScore, page };
   },
   head: ({ match, loaderData }) => {
     const s = (match.search ?? {}) as Search;
@@ -137,11 +135,12 @@ export const Route = createFileRoute("/rankings")({
 });
 
 function RankingsPage() {
-  const { hotels, total, cities, page } = Route.useLoaderData() as {
+  const { hotels, total, cities, page, maxScore } = Route.useLoaderData() as {
     hotels: RankedHotel[];
     total: number;
     cities: Array<{ city: string; city_slug: string; country: string; count: number }>;
     page: number;
+    maxScore: number;
   };
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -249,7 +248,7 @@ function RankingsPage() {
                 className="ml-2 rounded-sm border border-border/60 bg-background px-2 py-1.5 text-xs uppercase tracking-[0.15em] text-foreground"
               >
                 <option value="">Any</option>
-                {[7, 7.5, 8, 8.5, 9].map((v) => (
+                {[7, 7.5, 8, 8.5, 9].filter((v) => v <= maxScore).map((v) => (
                   <option key={v} value={v}>
                     {v.toFixed(1)}+
                   </option>
@@ -374,11 +373,8 @@ function RankingsPage() {
 function RankRow({ hotel, position }: { hotel: RankedHotel; position: number | null }) {
   const result = calculatePoolScore(hotel);
   const pool = poolScoreValue(hotel);
-  const meta = hotel.meta_rating_0_100;
-  const sources = hotel.sources_used ?? [];
-  const google = sources.find((s) => s.source === "google");
-  const tripadvisor = sources.find((s) => s.source === "tripadvisor");
-  const hero = hotel.hero_photo_url;
+  const [heroBroken, setHeroBroken] = useState(false);
+  const hero = heroBroken ? hotel.cover_image_url : hotel.hero_photo_url;
 
   return (
     <article className="group overflow-hidden rounded-xl border border-border/60 bg-surface/50 transition hover:border-primary/60 hover:shadow-glow md:grid md:grid-cols-[minmax(0,420px)_1fr]">
@@ -392,6 +388,7 @@ function RankRow({ hotel, position }: { hotel: RankedHotel; position: number | n
           <img
             src={hero}
             alt={`Pool at ${hotel.name}`}
+            onError={() => setHeroBroken(true)}
             width={800}
             height={600}
             loading="lazy"
@@ -424,99 +421,46 @@ function RankRow({ hotel, position }: { hotel: RankedHotel; position: number | n
               {hotel.name}
             </Link>
           </div>
-          <p className="mt-1 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-            {hotel.city}
-            {hotel.neighborhood ? ` · ${hotel.neighborhood}` : ""}
-            {hotel.country ? ` · ${hotel.country}` : ""}
+          <p className="mt-1 text-sm text-muted-foreground">
+            {[hotel.neighborhood, hotel.city].filter(Boolean).join(", ")}
           </p>
-          {hotel.pool_type && (
-            <p className="mt-2 text-xs uppercase tracking-[0.2em] text-primary/80">
-              {hotel.pool_type}
-              {hotel.best_time ? ` · best ${hotel.best_time}` : ""}
+        </div>
+
+        <div>
+          <p className="text-sm">
+            {pool != null && <span className="font-display text-2xl text-primary">{pool.toFixed(1)}/10</span>}
+            <span className={pool != null ? "ml-2 text-muted-foreground" : "text-muted-foreground"}>
+              {pool != null ? `· ${primaryStatusLabel(hotel)}` : primaryStatusLabel(hotel)}
+            </span>
+          </p>
+          {pool != null && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {result.factorsUsed} of 5 factors · {result.reviewCount} pool review{result.reviewCount === 1 ? "" : "s"}
             </p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.18em]">
-          {google && (
-            <SourceBadge label="Google" rating={google.normalized} count={google.rating_count} />
-          )}
-          {tripadvisor && (
-            <SourceBadge
-              label="TripAdvisor"
-              rating={tripadvisor.normalized}
-              count={tripadvisor.rating_count}
-            />
-          )}
-          {meta != null && (
-            <span className="rounded-sm border border-border/60 bg-background/40 px-2.5 py-1 text-muted-foreground">
-              Meta <strong className="text-foreground">{Math.round(meta)}</strong>
-              <span className="text-[10px]">/100</span>
-            </span>
-          )}
-        </div>
+        {cardPoolSummary(hotel) && <p className="text-base leading-relaxed text-foreground/90">{cardPoolSummary(hotel)}</p>}
+        {cardFacts(hotel).length > 0 && <p className="text-sm text-muted-foreground">{cardFacts(hotel).join(" · ")}</p>}
 
-        {pool != null && (
-          <p className="text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">{CONFIDENCE_LABEL[result.confidence]}</span>
-            {" · "}
-            {scoreBasisSentence(result)}
-          </p>
-        )}
-
-        <VerificationBadge
-          hotel={hotel}
-          date={hotel.last_verified_date ?? hotel.pool_score_updated_at}
-        />
-
-        <PoolFactsTable facts={hotel.pool_facts} />
-
-        <div className="mt-auto flex flex-wrap items-center gap-4 pt-2 text-xs uppercase tracking-[0.18em]">
+        <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-sm">
           <Link
             to="/hotels/$slug"
             params={{ slug: hotel.slug }}
-            className="rounded-sm border border-primary/60 px-4 py-2 text-primary transition hover:bg-primary hover:text-primary-foreground"
+            className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground transition hover:opacity-90"
           >
-            View hotel →
+            View pool review
           </Link>
           {hotel.website_url && (
-            <a
-              href={hotel.website_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary underline-offset-4 hover:underline"
-            >
-              Website ↗
+            <a href={hotel.website_url} target="_blank" rel="noopener noreferrer" className="text-muted-foreground underline-offset-4 hover:underline">
+              Official website
             </a>
           )}
-          <CheckAvailability
-            url={bookingUrlFor(hotel)}
-            size="sm"
-            className="ml-auto"
-          />
+          <a href={bookingUrlFor(hotel) ?? undefined} target="_blank" rel="sponsored noopener noreferrer" className="text-muted-foreground underline-offset-4 hover:underline">
+            Check availability
+          </a>
         </div>
       </div>
     </article>
-  );
-}
-
-
-function SourceBadge({
-  label,
-  rating,
-  count,
-}: {
-  label: string;
-  rating: number;
-  count: number;
-}) {
-  return (
-    <span className="rounded-sm border border-border/60 bg-background/40 px-2.5 py-1 text-muted-foreground">
-      {label}{" "}
-      <strong className="text-foreground">{(rating / 20).toFixed(1)}★</strong>
-      {count > 0 && (
-        <span className="ml-1 text-[10px]">({count.toLocaleString("en-US")})</span>
-      )}
-    </span>
   );
 }

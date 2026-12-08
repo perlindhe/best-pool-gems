@@ -82,6 +82,8 @@ export type RankedHotel = {
   year_round?: boolean | null;
   pool_size?: string | null;
   pool_view?: string | null;
+  why_included?: string | null;
+  editorial_notes?: string | null;
 };
 
 export const rankingFiltersSchema = z.object({
@@ -111,7 +113,19 @@ export const listRankedHotels = createServerFn({ method: "GET" })
     return { hotels: hotels as unknown as RankedHotel[], total };
   });
 
-export const listRankingFacets = createServerFn({ method: "GET" }).handler(async () => {
-  const { listCanonicalCities } = await import("@/server/canonical-hotels.server");
-  return await listCanonicalCities();
-});
+/** City counts from the same displayable, filtered list the ranking shows. */
+export const listRankingFacets = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => rankingFiltersSchema.parse(input ?? {}))
+  .handler(async ({ data }) => {
+    const { listCanonicalHotels } = await import("@/server/canonical-hotels.server");
+    const { city: _city, limit: _l, offset: _o, ...rest } = data;
+    const { hotels } = await listCanonicalHotels(rest);
+    const map = new Map<string, { city: string; city_slug: string; country: string; count: number }>();
+    for (const h of hotels as unknown as RankedHotel[]) {
+      const cur = map.get(h.city_slug);
+      if (cur) cur.count += 1;
+      else map.set(h.city_slug, { city: h.city, city_slug: h.city_slug, country: h.country, count: 1 });
+    }
+    const scores = (hotels as unknown as RankedHotel[]).map((h) => h.pool_score_0_10 ?? 0);
+    return { cities: Array.from(map.values()).sort((a, b) => b.count - a.count), maxScore: Math.max(0, ...scores) };
+  });

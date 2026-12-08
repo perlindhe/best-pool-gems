@@ -65,7 +65,7 @@ export function CollectionPage({
               {total} hotels in our database · Updated{" "}
               {new Date(collection.lastUpdated).toLocaleDateString("en-GB", {
                 day: "numeric",
-                month: "short",
+                month: "long",
                 year: "numeric",
               })}
             </p>

@@ -23,7 +23,7 @@ export type EvidenceScoreView = {
 const CONFIDENCE_COPY: Record<ConfidenceLevel, string> = {
   high: "High",
   medium: "Medium",
-  limited: "Limited",
+  limited: "Preliminary",
   pending: "Pending",
 };
 
@@ -150,7 +150,6 @@ export function EvidenceScorePanel({
             </Link>
           </p>
         )}
-        <p>Score version: {record?.score_version ?? "evidence-v2"}</p>
       </div>
     </div>
   );
