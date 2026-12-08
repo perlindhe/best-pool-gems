@@ -29,6 +29,7 @@ import { Route as CitySlugArticleSlugRouteImport } from './routes/$citySlug.$art
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminEvidenceRouteImport } from './routes/admin.evidence'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminPoolQualityRouteImport } from './routes/admin.pool-quality'
 import { Route as AdminQaRouteImport } from './routes/admin.qa'
 import { Route as BarcelonaLuxuryPoolHotelsRouteImport } from './routes/barcelona.luxury-pool-hotels'
 import { Route as ComparePairRouteImport } from './routes/compare.$pair'
@@ -148,6 +149,11 @@ const AdminEvidenceRoute = AdminEvidenceRouteImport.update({
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/admin/login',
   path: '/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPoolQualityRoute = AdminPoolQualityRouteImport.update({
+  id: '/admin/pool-quality',
+  path: '/admin/pool-quality',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminQaRoute = AdminQaRouteImport.update({
@@ -282,6 +288,7 @@ export interface FileRoutesByFullPath {
   '/$citySlug/$articleSlug': typeof CitySlugArticleSlugRoute
   '/admin/evidence': typeof AdminEvidenceRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/pool-quality': typeof AdminPoolQualityRoute
   '/admin/qa': typeof AdminQaRoute
   '/barcelona/luxury-pool-hotels': typeof BarcelonaLuxuryPoolHotelsRoute
   '/compare/$pair': typeof ComparePairRoute
@@ -324,6 +331,7 @@ export interface FileRoutesByTo {
   '/$citySlug/$articleSlug': typeof CitySlugArticleSlugRoute
   '/admin/evidence': typeof AdminEvidenceRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/pool-quality': typeof AdminPoolQualityRoute
   '/admin/qa': typeof AdminQaRoute
   '/barcelona/luxury-pool-hotels': typeof BarcelonaLuxuryPoolHotelsRoute
   '/compare/$pair': typeof ComparePairRoute
@@ -367,6 +375,7 @@ export interface FileRoutesById {
   '/$citySlug/$articleSlug': typeof CitySlugArticleSlugRoute
   '/admin/evidence': typeof AdminEvidenceRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/pool-quality': typeof AdminPoolQualityRoute
   '/admin/qa': typeof AdminQaRoute
   '/barcelona/luxury-pool-hotels': typeof BarcelonaLuxuryPoolHotelsRoute
   '/compare/$pair': typeof ComparePairRoute
@@ -411,6 +420,7 @@ export interface FileRouteTypes {
     | '/$citySlug/$articleSlug'
     | '/admin/evidence'
     | '/admin/login'
+    | '/admin/pool-quality'
     | '/admin/qa'
     | '/barcelona/luxury-pool-hotels'
     | '/compare/$pair'
@@ -453,6 +463,7 @@ export interface FileRouteTypes {
     | '/$citySlug/$articleSlug'
     | '/admin/evidence'
     | '/admin/login'
+    | '/admin/pool-quality'
     | '/admin/qa'
     | '/barcelona/luxury-pool-hotels'
     | '/compare/$pair'
@@ -495,6 +506,7 @@ export interface FileRouteTypes {
     | '/$citySlug/$articleSlug'
     | '/admin/evidence'
     | '/admin/login'
+    | '/admin/pool-quality'
     | '/admin/qa'
     | '/barcelona/luxury-pool-hotels'
     | '/compare/$pair'
@@ -538,6 +550,7 @@ export interface RootRouteChildren {
   CitySlugArticleSlugRoute: typeof CitySlugArticleSlugRoute
   AdminEvidenceRoute: typeof AdminEvidenceRoute
   AdminLoginRoute: typeof AdminLoginRoute
+  AdminPoolQualityRoute: typeof AdminPoolQualityRoute
   AdminQaRoute: typeof AdminQaRoute
   BarcelonaLuxuryPoolHotelsRoute: typeof BarcelonaLuxuryPoolHotelsRoute
   ComparePairRoute: typeof ComparePairRoute
@@ -701,6 +714,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/login'
       fullPath: '/admin/login'
       preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/pool-quality': {
+      id: '/admin/pool-quality'
+      path: '/admin/pool-quality'
+      fullPath: '/admin/pool-quality'
+      preLoaderRoute: typeof AdminPoolQualityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/qa': {
@@ -877,6 +897,7 @@ const rootRouteChildren: RootRouteChildren = {
   CitySlugArticleSlugRoute: CitySlugArticleSlugRoute,
   AdminEvidenceRoute: AdminEvidenceRoute,
   AdminLoginRoute: AdminLoginRoute,
+  AdminPoolQualityRoute: AdminPoolQualityRoute,
   AdminQaRoute: AdminQaRoute,
   BarcelonaLuxuryPoolHotelsRoute: BarcelonaLuxuryPoolHotelsRoute,
   ComparePairRoute: ComparePairRoute,

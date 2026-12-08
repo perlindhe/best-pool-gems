@@ -1,3 +1,4 @@
+import { POOL_SCORE_CRITERIA } from "@/lib/pool-score-config";
 /**
  * THE single source of truth for "how well do we know this hotel's pool?".
  *
@@ -951,4 +952,36 @@ export function getHotelDisplayWarnings(
   if (bad.has("count")) warnings.push("conflicting_pool_count");
   if (bad.has("heated")) warnings.push("conflicting_heating");
   return { warnings };
+}
+
+/** Scoring factors that calculatePoolScore leaves out for this hotel (labels from the config). */
+export function missingScoreFactors(h: StatusHotel): string[] {
+  const reviews = num(h.pool_review_count) ?? 0;
+  const present: Record<string, boolean> = {
+    guestSentimentPoints: reviews >= MIN_RELEVANT_COMMENTS && num(h.ps_sentiment_points) != null,
+    heatingPoints: num(h.ps_heating_points) != null,
+    poolCountPoints: num(h.ps_pool_count_points) != null,
+    poolSizePoints: num(h.ps_pool_size_points) != null,
+    externalRecognitionPoints: num(h.ps_recognition_points) != null,
+  };
+  return POOL_SCORE_CRITERIA.filter((f) => !present[f.key]).map((f) => f.label);
+}
+
+export type QualityStatus = "High" | "Medium" | "Preliminary" | "Pending";
+export function qualityStatus(h: StatusHotel): QualityStatus {
+  const r = calculatePoolScore(h);
+  if (r.score == null) return "Pending";
+  return r.confidence === "high" ? "High" : r.confidence === "medium" ? "Medium" : "Preliminary";
+}
+
+/** One recommended next step for the editor (priority order from the pool-quality brief). */
+export function poolQualityNextAction(h: StatusHotel, heroOk: boolean): string {
+  const r = calculatePoolScore(h);
+  const status = qualityStatus(h);
+  if (!heroOk) return "Fix hero image";
+  if (r.reviewCount < 3) return "Add pool-specific reviews";
+  if (r.reviewCount <= 7) return "Add reviews to reach Medium confidence";
+  if (r.factorsUsed < 4) return "Verify another scoring factor";
+  if (status === "Medium" || status === "High") return "No urgent action";
+  return "Review hotel data";
 }

@@ -7,3 +7,4 @@
 - Public pages hide unknown values instead of printing "Not verified"; unknowns are listed only inside the collapsed "Missing or unverified information" section — why: clean main info.
 - Home and ranking hotel cards both render src/components/HotelPoolCard.tsx (compact/ranking modes); uncertain fields are hidden via getHotelDisplayWarnings in hotel-status.ts — why: one card, same facts on every page.
 - Guest comments count toward Pool Score and appear on profiles only when isPoolSpecific (src/lib/evidence-score.ts) finds a pool term in the review text — why: reviews that never mention the pool must not affect the score.
+- /admin/pool-quality is read-only and derives every value from listCanonicalHotels + calculatePoolScore/qualityStatus/poolQualityNextAction (hotel-status.ts) — why: admin numbers must match public pages exactly.

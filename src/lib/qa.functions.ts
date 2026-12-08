@@ -53,7 +53,7 @@ export type QaRow = {
   hidden_from_lists: string[];
 };
 
-async function ensureAdmin(userId: string) {
+export async function ensureAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
     .from("user_roles")
     .select("role")
