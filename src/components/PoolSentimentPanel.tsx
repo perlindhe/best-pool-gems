@@ -2,51 +2,6 @@ import { MessagesSquare } from "lucide-react";
 import { SectionIcon } from "@/components/SectionHeading";
 import type { PoolQuote } from "@/server/hotel-detail.server";
 
-const NEGATIVE = [
-  "cold", "chilly", "freezing", "not heated", "unheated", "too small", "tiny",
-  "crowded", "busy", "noisy", "dirty", "unclean", "closed", "shut", "under renovation",
-  "disappoint", "overpriced", "no loungers", "not enough", "shallow", "shaded", "cloudy",
-  "waited", "queue", "poor", "bad", "worst", "avoid", "lukewarm", "green", "algae",
-  "kall", "smutsig", "trång",
-];
-
-const POSITIVE = [
-  "amazing", "stunning", "beautiful", "lovely", "perfect", "great", "excellent",
-  "gorgeous", "heated", "warm", "relax", "peaceful", "quiet", "spotless", "clean",
-  "view", "highlight", "best", "fantastic", "wonderful", "spacious", "worth",
-  "enjoy", "love", "recommend",
-];
-
-// A quote is only published when it names something concrete about the pool.
-const CONCRETE = [
-  "heated", "heating", "temperature", "degrees", "warm", "cold", "lukewarm",
-  "metre", "meter", "metres", "meters", "length", "laps", "lane", "深",
-  "depth", "shallow", "deep", "rooftop", "roof", "indoor", "outdoor", "infinity",
-  "lounger", "sunbed", "chair", "towel", "shade", "sun", "morning", "afternoon",
-  "season", "open", "closed", "hours", "children", "kids", "adults", "crowded",
-  "quiet", "view", "salt", "chlorine", "clean", "dirty", "renovation", "day pass",
-  "spa", "jacuzzi", "bar", "size", "small", "large", "busy", "月", "januar",
-];
-
-function isSubstantive(q: PoolQuote) {
-  const text = (q.quote ?? "").trim();
-  if (text.length < 60) return false;
-  const t = text.toLowerCase();
-  return CONCRETE.some((w) => t.includes(w));
-}
-
-type Sentiment = "positive" | "negative" | "neutral";
-
-function classify(text: string): Sentiment {
-  const t = text.toLowerCase();
-  let score = 0;
-  for (const w of NEGATIVE) if (t.includes(w)) score -= 1;
-  for (const w of POSITIVE) if (t.includes(w)) score += 1;
-  if (score > 0) return "positive";
-  if (score < 0) return "negative";
-  return "neutral";
-}
-
 function sourceLabel(s: string) {
   if (s === "tripadvisor") return "TripAdvisor";
   if (s === "google") return "Google";
@@ -86,22 +41,11 @@ export function PoolSentimentPanel({
   hotelName: string;
   quotes: PoolQuote[];
 }) {
-  // Editorial quality bar: a published quote has to say something concrete about
-  // the pool. Very short or generic praise ("the pool is nice") is counted but
-  // not quoted, so the panel stays useful instead of padded.
-  const usable = quotes.filter(isSubstantive);
-  const generic = quotes.length - usable.length;
-  if (!usable.length && !generic) return null;
-
-  const positive: PoolQuote[] = [];
-  const negative: PoolQuote[] = [];
-  const neutral: PoolQuote[] = [];
-  for (const q of usable) {
-    const s = classify(q.quote);
-    if (s === "positive") positive.push(q);
-    else if (s === "negative") negative.push(q);
-    else neutral.push(q);
-  }
+  // Quotes arrive pre-filtered: only positive, mixed and critical pool comments.
+  const positive = quotes.filter((q) => q.sentiment === "positive");
+  const negative = quotes.filter((q) => q.sentiment === "critical");
+  const neutral = quotes.filter((q) => q.sentiment === "mixed");
+  const usable = quotes;
 
   return (
     <section className="mx-auto max-w-6xl px-6 pb-12">
@@ -115,8 +59,13 @@ export function PoolSentimentPanel({
             </h2>
           </div>
         </div>
+        {usable.length === 0 ? (
+          <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
+            No substantive pool-specific guest comments are available yet.
+          </p>
+        ) : (<>
         <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-          All {usable.length} substantive guest comments about the pool at {hotelName} —
+          All {usable.length} pool-specific guest {usable.length === 1 ? "comment" : "comments"} about the pool at {hotelName} —
           praise and criticism alike, unedited and linked to their source.
         </p>
 
@@ -158,7 +107,7 @@ export function PoolSentimentPanel({
         {neutral.length > 0 && (
           <div className="mt-8">
             <p className="text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
-              Mixed or factual · {neutral.length}
+              Mixed · {neutral.length}
             </p>
             <ul className="mt-4 grid gap-3 md:grid-cols-2">
               {neutral.map((q, i) => (
@@ -169,12 +118,10 @@ export function PoolSentimentPanel({
         )}
 
         <p className="mt-6 text-[10px] uppercase tracking-[0.22em] text-muted-foreground/80">
-          Comments are grouped automatically by tone and shown verbatim. We never remove
+          Comments are grouped by tone and shown verbatim. We never remove
           negative feedback.
-          {generic > 0
-            ? ` ${generic} further comment${generic === 1 ? " was" : "s were"} too short or too generic to quote and are not shown.`
-            : ""}
         </p>
+        </>)}
       </div>
     </section>
   );

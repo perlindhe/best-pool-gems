@@ -203,11 +203,10 @@ function HotelDetailPage() {
   const hoursCitation = factCitation({ field: "opening_hours", evidence: hotel.fact_verification,
     date: hotel.last_verified_date, officialUrls });
   // A hotel with no confirmed pool never shows pool imagery.
-  const heroCandidates = noPool ? [] : [photos[0]?.url ?? hotel.cover_image_url, photos[1]?.url].filter(
-    (u, i, a): u is string => Boolean(u) && a.indexOf(u) === i,
-  );
-  const [heroIndex, setHeroIndex] = useState(0);
-  const hero = heroCandidates[heroIndex] ?? null;
+  const heroUrl = noPool ? null : (photos[0]?.url ?? hotel.cover_image_url ?? null);
+  // One try only: on failure the <img> is removed and the compact gradient hero shows.
+  const [heroError, setHeroError] = useState(false);
+  const hero = heroError ? null : heroUrl;
   const poolSummary = describePoolMix(counts);
   const keyFacts: string[] = noPool ? [] : [
     hotel.rooftop ? "Rooftop" : null,
@@ -266,9 +265,9 @@ function HotelDetailPage() {
             key={hero}
             ref={(el) => {
               // An image that failed before hydration never fires onError.
-              if (el && el.complete && el.naturalWidth === 0) setHeroIndex((i) => i + 1);
+              if (el && el.complete && el.naturalWidth === 0) setHeroError(true);
             }}
-            onError={() => setHeroIndex((i) => i + 1)}
+            onError={() => setHeroError(true)}
             width={1920}
             height={1280}
             fetchPriority="high"
@@ -277,7 +276,7 @@ function HotelDetailPage() {
           />
         )}
         <div className={`absolute inset-0 -z-10 ${hero ? "bg-gradient-overlay" : "bg-gradient-aqua"}`} />
-        <div className={`mx-auto flex ${hero ? "min-h-[88vh]" : "min-h-[40vh]"} max-w-6xl flex-col justify-end px-6 pb-20 pt-28`}>
+        <div className={`mx-auto flex ${hero ? "min-h-[88vh]" : "min-h-[340px]"} max-w-6xl flex-col justify-end px-6 ${hero ? "pb-20 pt-28" : "pb-12 pt-24"}`}>
           <Link
             to="/rankings"
             className="text-xs uppercase tracking-[0.3em] text-on-image/90 hover:underline"

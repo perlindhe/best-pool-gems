@@ -126,7 +126,7 @@ function Home() {
                 {total} evidence-based pool profiles
               </h2>
               <p className="mt-4 max-w-xl text-sm text-muted-foreground">
-                A profile counts as verified when its pool facts are confirmed against an official source, and an independent source. Filter the full list, or jump straight into a destination.
+                Each profile brings together verified pool facts, pool-specific guest feedback and a transparent Pool Score. Filter the full list or explore a destination.
               </p>
             </div>
             <Link

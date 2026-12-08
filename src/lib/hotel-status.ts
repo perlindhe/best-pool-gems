@@ -469,7 +469,7 @@ export function scoreBasisSentence(r: PoolScoreResult): string {
 }
 
 export const SCORE_PENDING_TITLE = "Pool Score pending";
-export const SCORE_PENDING_SENTENCE = "More pool-specific information is needed.";
+export const SCORE_PENDING_SENTENCE = "More pool-specific guest feedback is needed.";
 
 /* ------------------------------------------------------------------ */
 /* Display gate for public hotel lists                                 */

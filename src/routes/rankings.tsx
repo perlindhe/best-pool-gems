@@ -169,11 +169,6 @@ function RankingsPage() {
           The separate Hotel Rating summarizes broader Google and Tripadvisor ratings and does not
           determine the Pool Score.
         </p>
-        <p className="mt-4 max-w-2xl text-sm text-muted-foreground">
-          Most travel publishers mention pools as one detail in broader hotel reviews. Here the
-          pool is the entire rating: size, heating, season, views and water quality are verified
-          against official sources before a hotel can be ranked.
-        </p>
         <p className="mt-4 text-xs uppercase tracking-[0.25em] text-muted-foreground">
           {plural(total, "hotel")} · {plural(cities.length, "destination")}
         </p>

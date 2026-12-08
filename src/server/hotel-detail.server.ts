@@ -93,18 +93,25 @@ export async function getHotelDetail(slug: string) {
     owner: (p.image_owner as string | null) ?? undefined,
   }));
 
-  const { data: quoteRows } = await supabaseAdmin
-    .from("pool_quotes")
-    .select("quote, author, source, source_url, position")
+  // Only classified, pool-specific comments (positive, mixed, critical) are shown —
+  // the same set the Pool Score counts. Neutral, generic, duplicate or excluded never.
+  const { data: commentRows } = await supabaseAdmin
+    .from("pool_comments")
+    .select("raw_text, author, source, source_url, sentiment, editor_sentiment, relevance, editor_relevance, is_duplicate_of, excluded_reason, is_owner_content, published_at")
     .eq("hotel_id", hotel.id as string)
-    .order("position", { ascending: true });
+    .order("published_at", { ascending: false, nullsFirst: false });
 
-  const quotes: PoolQuote[] = (quoteRows ?? []).map((q) => ({
-    quote: q.quote as string,
-    author: (q.author as string | null) ?? null,
-    source: (q.source as string) ?? "tripadvisor",
-    source_url: (q.source_url as string | null) ?? null,
-  }));
+  const quotes: PoolQuote[] = (commentRows ?? []).flatMap((c) => {
+    const sentiment = relevantSentiment(c);
+    if (!sentiment) return [];
+    return [{
+      quote: excerpt(String(c.raw_text ?? "")),
+      author: (c.author as string | null) ?? null,
+      source: (c.source as string) ?? "web",
+      source_url: (c.source_url as string | null) ?? null,
+      sentiment,
+    }];
+  });
 
   const { data: poolRows } = await supabaseAdmin
     .from("hotel_pools")
@@ -179,7 +186,32 @@ export type PoolQuote = {
   author: string | null;
   source: string;
   source_url: string | null;
+  sentiment: "positive" | "mixed" | "critical";
 };
+
+type CommentRow = {
+  sentiment?: unknown; editor_sentiment?: unknown; relevance?: unknown; editor_relevance?: unknown;
+  is_duplicate_of?: unknown; excluded_reason?: unknown; is_owner_content?: unknown;
+};
+
+/** positive / mixed / critical for a countable pool comment, else null. */
+export function relevantSentiment(c: CommentRow): PoolQuote["sentiment"] | null {
+  const rel = (c.editor_relevance ?? c.relevance) as string | null;
+  const s = (c.editor_sentiment ?? c.sentiment) as string | null;
+  if (rel !== "pool" || c.is_duplicate_of || c.excluded_reason || c.is_owner_content === true) return null;
+  if (s === "positive") return "positive";
+  if (s === "mixed") return "mixed";
+  if (s === "critical" || s === "negative") return "critical";
+  return null;
+}
+
+function excerpt(text: string, max = 420): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  return end > 120 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" "))}…`;
+}
 
 
 /**
