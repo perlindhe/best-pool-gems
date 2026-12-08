@@ -3,9 +3,9 @@ import heroImg from "@/assets/hero-pool.jpg";
 import { cities, guides } from "@/data/hotels";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { VerificationBadge } from "@/components/VerificationBadge";
 import { listRankedHotels, listRankingFacets } from "@/lib/rankings.functions";
-import { HotelImage } from "@/components/HotelImage";
+import { HotelPoolCard } from "@/components/HotelPoolCard";
+import { getHotelDisplayWarnings } from "@/lib/hotel-status";
 
 const DISCOVERY_FILTERS = [
   { label: "Heated pools", search: { heated: true } },
@@ -158,33 +158,8 @@ function Home() {
 
           {top.length > 0 && (
             <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {top.map((h) => (
-                <Link
-                  key={h.id}
-                  to="/hotels/$slug"
-                  params={{ slug: h.slug }}
-                  className="group overflow-hidden rounded-sm border border-border bg-background transition hover:border-primary/60"
-                >
-                  {(h.hero_photo_url || h.cover_image_url) && (
-                    <HotelImage
-                      src={(h.hero_photo_url || h.cover_image_url) as string}
-                      alt={`Pool at ${h.name}`}
-                      width={640}
-                      height={420}
-                      sizes="(max-width: 768px) 100vw, 33vw"
-                      className="h-48 w-full object-cover transition duration-700 group-hover:scale-105"
-                    />
-                  )}
-                  <div className="p-5">
-                    <p className="text-[10px] uppercase tracking-[0.3em] text-primary">
-                      {h.city}
-                    </p>
-                    <h3 className="mt-2 font-display text-2xl tracking-wide group-hover:text-primary">
-                      {h.name}
-                    </h3>
-                    <VerificationBadge className="mt-4" hotel={h} />
-                  </div>
-                </Link>
+              {top.filter((h) => !getHotelDisplayWarnings(h).warnings.includes("missing_pool_summary")).map((h) => (
+                <HotelPoolCard key={h.id} hotel={h} mode="compact" />
               ))}
             </div>
           )}

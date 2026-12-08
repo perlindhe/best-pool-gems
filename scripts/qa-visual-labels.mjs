@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /** Status labels, conflict hiding and card text rules. Run: bun scripts/qa-visual-labels.mjs */
-import { primaryStatusLabel, conflictingFactKeys, cardFacts, keyFacts, cardPoolSummary, cleanPublicText, CONFIDENCE_LABEL } from "/dev-server/src/lib/hotel-status.ts";
+import { primaryStatusLabel, conflictingFactKeys, cardFacts, keyFacts, cardPoolSummary, cleanPublicText, CONFIDENCE_LABEL, getHotelDisplayWarnings } from "/dev-server/src/lib/hotel-status.ts";
 
 let pass = 0, fail = 0;
 const check = (name, ok) => { ok ? pass++ : fail++; console.log(`  ${ok ? "ok  " : "FAIL"} ${name}`); };
@@ -25,5 +25,11 @@ check("repeated words removed", cleanPublicText("Sea view view and pool pool,, h
 check("all caps becomes sentence case", !/[A-Z]{4}/.test(cleanPublicText("PRIVATE PLUNGE POOLS AND INDOOR HEATED SPA POOL")));
 const long = cardPoolSummary({ why_included: "A calm rooftop pool with sweeping sea views over the old town. ".repeat(4) });
 check("card summary ≤140 chars and ends a sentence", long != null && long.length <= 140 && /[.!?]$/.test(long));
+const w = (o) => getHotelDisplayWarnings(h(o)).warnings;
+check("warn: no images → missing_hero_image", w({}).includes("missing_hero_image"));
+check("warn: no summary → missing_pool_summary", w({ hero_photo_url: "https://i.example/a.jpg" }).includes("missing_pool_summary"));
+check("warn: pool_count ≠ shared → conflicting_pool_count", w({ pool_count: 3 }).includes("conflicting_pool_count"));
+check("warn: heated contradiction → conflicting_heating", w({ heated_state: "not_heated", heated_pool: true }).includes("conflicting_heating"));
+check("warn: unapproved → missing_pool_score", w({ pool_score_approved: false }).includes("missing_pool_score"));
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

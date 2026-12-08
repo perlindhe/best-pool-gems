@@ -1,10 +1,9 @@
-import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { bookingUrlFor } from "@/lib/booking-url";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { HotelPoolCard } from "@/components/HotelPoolCard";
 import { listRankedHotels, listRankingFacets, type RankedHotel } from "@/lib/rankings.functions";
-import { poolScoreValue, isMainRankingHotel, isPreliminaryHotel, calculatePoolScore, primaryStatusLabel, cardPoolSummary, cardFacts, plural } from "@/lib/hotel-status";
+import { isMainRankingHotel, isPreliminaryHotel, plural } from "@/lib/hotel-status";
 
 const PAGE_SIZE = 24;
 
@@ -371,96 +370,5 @@ function RankingsPage() {
 }
 
 function RankRow({ hotel, position }: { hotel: RankedHotel; position: number | null }) {
-  const result = calculatePoolScore(hotel);
-  const pool = poolScoreValue(hotel);
-  const [heroBroken, setHeroBroken] = useState(false);
-  const hero = heroBroken ? hotel.cover_image_url : hotel.hero_photo_url;
-
-  return (
-    <article className="group overflow-hidden rounded-xl border border-border/60 bg-surface/50 transition hover:border-primary/60 hover:shadow-glow md:grid md:grid-cols-[minmax(0,420px)_1fr]">
-      {/* Photo */}
-      <Link
-        to="/hotels/$slug"
-        params={{ slug: hotel.slug }}
-        className="relative block aspect-[4/3] overflow-hidden bg-background md:aspect-auto md:h-full md:min-h-[320px]"
-      >
-        {hero ? (
-          <img
-            src={hero}
-            alt={`Pool at ${hotel.name}`}
-            onError={() => setHeroBroken(true)}
-            width={800}
-            height={600}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]"
-          />
-        ) : null}
-        {position != null && (
-          <div className="absolute left-4 top-4 flex h-14 w-14 items-center justify-center rounded-md bg-gradient-aqua font-display text-2xl text-primary-foreground shadow-glow md:h-16 md:w-16 md:text-3xl">
-            {position}
-          </div>
-        )}
-        {pool != null && (
-          <div className="absolute bottom-4 right-4 rounded-md bg-background/85 px-3 py-1.5 backdrop-blur">
-            <span className="font-display text-2xl text-primary">{pool.toFixed(1)}</span>
-            <span className="text-xs text-muted-foreground">/10</span>
-          </div>
-        )}
-      </Link>
-
-      {/* Content */}
-      <div className="flex flex-col gap-4 p-6 md:p-8">
-        <div>
-          <div className="flex flex-wrap items-baseline gap-x-3">
-            <Link
-              to="/hotels/$slug"
-              params={{ slug: hotel.slug }}
-              className="font-display text-3xl tracking-wide transition hover:text-primary md:text-4xl"
-            >
-              {hotel.name}
-            </Link>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {[hotel.neighborhood, hotel.city].filter(Boolean).join(", ")}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-sm">
-            {pool != null && <span className="font-display text-2xl text-primary">{pool.toFixed(1)}/10</span>}
-            <span className={pool != null ? "ml-2 text-muted-foreground" : "text-muted-foreground"}>
-              {pool != null ? `· ${primaryStatusLabel(hotel)}` : primaryStatusLabel(hotel)}
-            </span>
-          </p>
-          {pool != null && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              {result.factorsUsed} of 5 factors · {plural(result.reviewCount, "pool review")}
-            </p>
-          )}
-        </div>
-
-        {cardPoolSummary(hotel) && <p className="text-base leading-relaxed text-foreground/90">{cardPoolSummary(hotel)}</p>}
-        {cardFacts(hotel).length > 0 && <p className="text-sm text-muted-foreground">{cardFacts(hotel).join(" · ")}</p>}
-
-        <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-sm">
-          <Link
-            to="/hotels/$slug"
-            params={{ slug: hotel.slug }}
-            className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground transition hover:opacity-90"
-          >
-            View pool review
-          </Link>
-          {hotel.website_url && (
-            <a href={hotel.website_url} target="_blank" rel="noopener noreferrer" className="text-muted-foreground underline-offset-4 hover:underline">
-              Official website
-            </a>
-          )}
-          <a href={bookingUrlFor(hotel) ?? undefined} target="_blank" rel="sponsored noopener noreferrer" className="text-muted-foreground underline-offset-4 hover:underline">
-            Check availability
-          </a>
-        </div>
-      </div>
-    </article>
-  );
+  return <HotelPoolCard hotel={hotel} mode="ranking" position={position} />;
 }

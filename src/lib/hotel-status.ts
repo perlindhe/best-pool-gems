@@ -920,3 +920,35 @@ export function formatMetres(value: number | null | undefined): string | null {
   if (value == null || !Number.isFinite(value) || value <= 0) return null;
   return `approximately ${Math.round(value * 10) / 10} m`;
 }
+
+export type HotelDisplayWarning =
+  | "missing_hero_image"
+  | "missing_pool_summary"
+  | "missing_pool_score"
+  | "missing_confidence"
+  | "conflicting_pool_count"
+  | "conflicting_heating";
+
+/**
+ * Presentation-only checks. Used to hide uncertain fields — never to change
+ * hotel data.
+ */
+export function getHotelDisplayWarnings(
+  h: DisplayHotel,
+  pools?: StatusPool[],
+): { warnings: HotelDisplayWarning[] } {
+  const warnings: HotelDisplayWarning[] = [];
+  const images = [h.hero_photo_url, ...(h.photo_urls ?? []), h.cover_image_url].filter(
+    (u): u is string => typeof u === "string" && /^https?:\/\//.test(u.trim()),
+  );
+  if (images.length === 0) warnings.push("missing_hero_image");
+  const summary = cardPoolSummary(h);
+  if (!summary || poolSummaryIssues(summary).length > 0) warnings.push("missing_pool_summary");
+  const r = calculatePoolScore(h);
+  if (r.score == null) warnings.push("missing_pool_score");
+  else if (!r.confidence || r.confidence === "pending") warnings.push("missing_confidence");
+  const bad = conflictingFactKeys(h, pools);
+  if (bad.has("count")) warnings.push("conflicting_pool_count");
+  if (bad.has("heated")) warnings.push("conflicting_heating");
+  return { warnings };
+}

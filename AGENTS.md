@@ -5,3 +5,4 @@
 - Public hotel lists pass through canDisplayHotel (src/lib/hotel-status.ts) via onlyDisplayable in canonical-hotels.server.ts; Pool Score/confidence come only from calculatePoolScore — why: one gate, one score function on every page.
 - The one visitor-facing status label comes from primaryStatusLabel, and card/key facts come from cardFacts/keyFacts (src/lib/hotel-status.ts); conflicting fact types (conflictingFactKeys) are hidden, never shown — why: one label per hotel, no contradictory facts.
 - Public pages hide unknown values instead of printing "Not verified"; unknowns are listed only inside the collapsed "Missing or unverified information" section — why: clean main info.
+- Home and ranking hotel cards both render src/components/HotelPoolCard.tsx (compact/ranking modes); uncertain fields are hidden via getHotelDisplayWarnings in hotel-status.ts — why: one card, same facts on every page.
