@@ -123,7 +123,7 @@ function Home() {
             <div>
               <p className="text-xs uppercase tracking-[0.3em] text-primary">Start exploring</p>
                <h2 className="mt-3 font-display text-5xl md:text-6xl">
-                {total} verified hotel profiles
+                {total} evidence-based pool profiles
               </h2>
               <p className="mt-4 max-w-xl text-sm text-muted-foreground">
                 A profile counts as verified when its pool facts are confirmed against an official source, and an independent source. Filter the full list, or jump straight into a destination.

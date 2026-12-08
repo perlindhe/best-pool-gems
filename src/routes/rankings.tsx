@@ -4,7 +4,7 @@ import { bookingUrlFor } from "@/lib/booking-url";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { listRankedHotels, listRankingFacets, type RankedHotel } from "@/lib/rankings.functions";
-import { poolScoreValue, isMainRankingHotel, isPreliminaryHotel, calculatePoolScore, primaryStatusLabel, cardPoolSummary, cardFacts } from "@/lib/hotel-status";
+import { poolScoreValue, isMainRankingHotel, isPreliminaryHotel, calculatePoolScore, primaryStatusLabel, cardPoolSummary, cardFacts, plural } from "@/lib/hotel-status";
 
 const PAGE_SIZE = 24;
 
@@ -81,7 +81,7 @@ export const Route = createFileRoute("/rankings")({
         {
           name: "description",
           content:
-            "The dedicated ranking of the world's best hotel pools — every hotel scored 0–10 on the pool itself across five factors, blended with live guest ratings from Google and TripAdvisor. Filter by rooftop, heated, infinity, adults-only and more.",
+            "The dedicated ranking of the world's best hotel pools — every hotel scored 0–10 on the pool itself across five pool-specific factors. Filter by rooftop, heated, infinity, adults-only and more.",
         },
         { property: "og:title", content: title },
         {
@@ -106,7 +106,7 @@ export const Route = createFileRoute("/rankings")({
                 name: "Live pool rankings — Best Pool Hotels",
                 url: "https://bestpoolhotels.com/rankings",
                 description:
-                  "The dedicated ranking of the world's best hotel pools. Each hotel's pool is scored 0–10 by editors across five factors — pool experience, heating, size, number of pools and external recognition — and blended with a live Meta Rating (0–100) from Google and TripAdvisor guest ratings.",
+                  "The dedicated ranking of the world's best hotel pools. Each hotel's pool is scored 0–10 by editors across five factors — pool experience, heating, size, number of pools and external recognition. A separate Hotel Rating summarizes Google and Tripadvisor ratings and does not determine the Pool Score.",
                 isPartOf: { "@type": "WebSite", name: "Best Pool Hotels", url: "https://bestpoolhotels.com" },
                 about:
                   "Hotel pool rankings: a pool-specific ranking where the pool itself, not the hotel as a whole, determines the score.",
@@ -114,7 +114,7 @@ export const Route = createFileRoute("/rankings")({
                   "@type": "ItemList",
                   numberOfItems: total,
                   itemListOrder: "https://schema.org/ItemListOrderDescending",
-                  description: `${total} hotels across ${destinations} destinations, ranked by Pool Score and live guest ratings.`,
+                  description: `${plural(total, "hotel")} across ${plural(destinations, "destination")}, ranked by Pool Score.`,
                 },
               }),
             },
@@ -160,15 +160,15 @@ function RankingsPage() {
       <section className="mx-auto max-w-7xl px-6 pb-8 pt-20">
         <p className="text-xs uppercase tracking-[0.35em] text-primary">Live rankings</p>
         <h1 className="mt-4 font-display text-[clamp(3rem,8vw,6rem)] leading-[0.9] tracking-tight">
-          The world's best <span className="text-primary">hotel pools</span>
+          Evidence-based <span className="text-primary">hotel pool scores</span>
         </h1>
         <p className="mt-6 max-w-2xl text-lg text-foreground/85">
-          Best Pool Hotels is a dedicated ranking of the world's best hotel pools — the pool
-          itself is scored, not the hotel as a whole. Each hotel earns a{" "}
-          <strong>Pool Score (0–10)</strong> from our editors across five pool-specific factors,
-          blended with a live <strong>Meta Rating (0–100)</strong> built from Google and
-          TripAdvisor guest ratings. The list is updated continuously as pools are re-verified
-          and new guest ratings arrive.
+          Compare hotel pools using pool-specific guest feedback and documented facts about
+          heating, size, number of pools and independent recognition.
+        </p>
+        <p className="mt-4 max-w-2xl text-sm text-muted-foreground">
+          The separate Hotel Rating summarizes broader Google and Tripadvisor ratings and does not
+          determine the Pool Score.
         </p>
         <p className="mt-4 max-w-2xl text-sm text-muted-foreground">
           Most travel publishers mention pools as one detail in broader hotel reviews. Here the
@@ -176,7 +176,7 @@ function RankingsPage() {
           against official sources before a hotel can be ranked.
         </p>
         <p className="mt-4 text-xs uppercase tracking-[0.25em] text-muted-foreground">
-          {total} hotels · {cities.length} destinations
+          {plural(total, "hotel")} · {plural(cities.length, "destination")}
         </p>
       </section>
 
@@ -186,7 +186,7 @@ function RankingsPage() {
           <h2 className="font-display text-3xl tracking-wide">What these rankings cover</h2>
           <ul className="mt-5 grid gap-x-10 gap-y-3 text-sm text-foreground/85 md:grid-cols-2">
             <li>
-              <strong>{total} hotels</strong> across <strong>{cities.length} destinations</strong>,
+              <strong>{plural(total, "hotel")}</strong> across <strong>{plural(cities.length, "destination")}</strong>,
               including {cities.slice(0, 4).map((c) => c.city).join(", ")}
               {cities.length > 4 ? " and more" : ""}.
             </li>
@@ -435,7 +435,7 @@ function RankRow({ hotel, position }: { hotel: RankedHotel; position: number | n
           </p>
           {pool != null && (
             <p className="mt-1 text-xs text-muted-foreground">
-              {result.factorsUsed} of 5 factors · {result.reviewCount} pool review{result.reviewCount === 1 ? "" : "s"}
+              {result.factorsUsed} of 5 factors · {plural(result.reviewCount, "pool review")}
             </p>
           )}
         </div>

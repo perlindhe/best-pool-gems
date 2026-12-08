@@ -465,7 +465,7 @@ export const CONFIDENCE_LABEL: Record<ConfidenceLevel, string> = {
 
 /** "Based on 4 of 5 factors and 12 pool-specific reviews". */
 export function scoreBasisSentence(r: PoolScoreResult): string {
-  return `Based on ${r.factorsUsed} of 5 factors and ${r.reviewCount} pool-specific review${r.reviewCount === 1 ? "" : "s"}`;
+  return `Based on ${r.factorsUsed} of 5 factors and ${plural(r.reviewCount, "pool-specific review")}`;
 }
 
 export const SCORE_PENDING_TITLE = "Pool Score pending";
@@ -541,6 +541,17 @@ export function cleanPublicText(text: string): string {
   return t;
 }
 
+/** "1 pool review", "3 pool reviews". */
+export function plural(count: number, word: string, pluralWord = `${word}s`): string {
+  return `${count} ${count === 1 ? word : pluralWord}`;
+}
+
+/** Hotels whose shared-pool count is hidden until checked by hand (temporary). */
+export const HIDE_POOL_COUNT_SLUGS = new Set(["avra-imperial-hotel"]);
+export function hidesPoolCount(slug?: string | null): boolean {
+  return Boolean(slug && HIDE_POOL_COUNT_SLUGS.has(slug));
+}
+
 /** The one visitor-facing status label, shown once per card and under the score. */
 export function primaryStatusLabel(h: StatusHotel, pools?: StatusPool[]): string {
   const status = calculateVerificationStatus(h, pools);
@@ -584,7 +595,7 @@ export function poolFacts(h: FactHotel, pools?: StatusPool[]): { key: string; la
   const io = h.indoor && h.outdoor ? "Indoor + outdoor" : h.indoor ? "Indoor" : h.outdoor ? "Outdoor" : null;
   if (io) out.push({ key: "io", label: "Setting", value: io });
   const shared = n(h.shared_pool_count);
-  if (!bad.has("count") && shared > 0) out.push({ key: "count", label: "Shared pools", value: `${shared} shared pool${shared === 1 ? "" : "s"}` });
+  if (!bad.has("count") && !hidesPoolCount(h.slug) && shared > 0) out.push({ key: "count", label: "Shared pools", value: plural(shared, "shared pool") });
   const feature = /rooftop/.test(type) ? "Rooftop" : /infinity/.test(type) ? "Infinity" : /beach/.test(type) ? "Beachfront" : null;
   if (feature) out.push({ key: "feature", label: "Type", value: feature });
   const size = publicValue(h.pool_size);

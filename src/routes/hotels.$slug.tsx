@@ -32,6 +32,8 @@ import {
   conflictingFactKeys,
   keyFacts as keyFactsFor,
   primaryStatusLabel,
+  plural,
+  hidesPoolCount,
   SCORE_PENDING_SENTENCE,
   type StatusPool,
 } from "@/lib/hotel-status";
@@ -201,7 +203,11 @@ function HotelDetailPage() {
   const hoursCitation = factCitation({ field: "opening_hours", evidence: hotel.fact_verification,
     date: hotel.last_verified_date, officialUrls });
   // A hotel with no confirmed pool never shows pool imagery.
-  const hero = noPool ? null : (photos[0]?.url ?? hotel.cover_image_url);
+  const heroCandidates = noPool ? [] : [photos[0]?.url ?? hotel.cover_image_url, photos[1]?.url].filter(
+    (u, i, a): u is string => Boolean(u) && a.indexOf(u) === i,
+  );
+  const [heroIndex, setHeroIndex] = useState(0);
+  const hero = heroCandidates[heroIndex] ?? null;
   const poolSummary = describePoolMix(counts);
   const keyFacts: string[] = noPool ? [] : [
     hotel.rooftop ? "Rooftop" : null,
@@ -252,11 +258,17 @@ function HotelDetailPage() {
       <SiteHeader />
 
       {/* Hero */}
-      <section className="relative isolate overflow-hidden">
+      <section data-testid="hotel-hero" data-hero={hero ? "image" : "fallback"} className="relative isolate overflow-hidden">
         {hero && (
           <img
             src={hero}
-            alt={`Pool at ${hotel.name}`}
+            alt=""
+            key={hero}
+            ref={(el) => {
+              // An image that failed before hydration never fires onError.
+              if (el && el.complete && el.naturalWidth === 0) setHeroIndex((i) => i + 1);
+            }}
+            onError={() => setHeroIndex((i) => i + 1)}
             width={1920}
             height={1280}
             fetchPriority="high"
@@ -264,8 +276,8 @@ function HotelDetailPage() {
             className="absolute inset-0 -z-10 h-full w-full object-cover"
           />
         )}
-        <div className="absolute inset-0 -z-10 bg-gradient-overlay" />
-        <div className="mx-auto flex min-h-[88vh] max-w-6xl flex-col justify-end px-6 pb-20 pt-28">
+        <div className={`absolute inset-0 -z-10 ${hero ? "bg-gradient-overlay" : "bg-gradient-aqua"}`} />
+        <div className={`mx-auto flex ${hero ? "min-h-[88vh]" : "min-h-[40vh]"} max-w-6xl flex-col justify-end px-6 pb-20 pt-28`}>
           <Link
             to="/rankings"
             className="text-xs uppercase tracking-[0.3em] text-on-image/90 hover:underline"
@@ -296,7 +308,7 @@ function HotelDetailPage() {
             <p className="mt-3 text-base font-medium text-foreground">{primaryStatusLabel(hotel, poolRecords)}</p>
             {score != null ? (
               <p className="mt-1 text-sm text-muted-foreground">
-                {scoreResult.factorsUsed} of 5 factors · {scoreResult.reviewCount} pool review{scoreResult.reviewCount === 1 ? "" : "s"}
+                {scoreResult.factorsUsed} of 5 factors · {plural(scoreResult.reviewCount, "pool review")}
               </p>
             ) : (
               <p className="mt-1 text-sm text-muted-foreground">{SCORE_PENDING_SENTENCE}</p>
@@ -304,7 +316,7 @@ function HotelDetailPage() {
           </div>
           <div className="min-w-0">
             {summary && <p className="text-base leading-relaxed text-foreground/90">{summary}</p>}
-            {!noPool && poolSummary && <p className="mt-3 text-sm text-foreground/80">{poolSummary}</p>}
+            {!noPool && poolSummary && !hidesPoolCount(hotel.slug) && <p className="mt-3 text-sm text-foreground/80">{poolSummary}</p>}
             <p className="mt-3 text-sm text-muted-foreground">
               Reviewed by{" "}
               <Link to="/editors/$slug" params={{ slug: publicReviewer(hotel.verified_by).slug }} className="text-primary hover:underline">
@@ -398,7 +410,7 @@ function HotelDetailPage() {
               pools={pools}
               officialUrls={officialUrls}
               counts={{
-                shared_pool_count: hotel.shared_pool_count,
+                shared_pool_count: hidesPoolCount(hotel.slug) ? null : hotel.shared_pool_count,
                 spa_pool_count: hotel.spa_pool_count,
                 kids_pool_count: hotel.kids_pool_count,
                 plunge_pool_count: hotel.plunge_pool_count,
@@ -750,6 +762,9 @@ function PhotoGallery({ photos, hotelName }: { photos: HotelPhoto[]; hotelName: 
         height={600}
         loading="lazy"
         decoding="async"
+        ref={(el) => {
+          if (el && el.complete && el.naturalWidth === 0) markBroken(p.url);
+        }}
         onError={() => markBroken(p.url)}
         className="aspect-[4/3] w-full object-cover"
       />
