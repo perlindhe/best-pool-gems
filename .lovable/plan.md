@@ -6,7 +6,7 @@ En serverbaserad process hämtar nya poolrecensioner varje måndag 03:00 UTC fö
 
 - Recensioner hämtas redan via Google Places och Tripadvisors officiella API:er (nycklar finns som server-secrets). Ingen HTML-skrapning.
 - Alla 261 publicerade hotell har en extern identifierare (Google place ID och/eller Tripadvisor location ID).
-- Klassning sker i dag med AI (Gemini Flash) och kostar krediter.
+- Klassning sker med AI (Gemini Flash), vilket du har valt. AI:n ger också ett säkerhetsvärde, och värden under 0,80 räknas inte.
 - Alla schemalagda jobb togs bort tidigare för att spara krediter, och automatiseringen är pausad. Den här planen öppnar automatiseringen igen, men bara för recensioner.
 - Begränsning: Googles och Tripadvisors API:er ger högst cirka 5 recensioner per hotell och anrop. "Max 20 per hotell" blir alltså ett tak som sällan nås.
 
@@ -33,4 +33,4 @@ En serverbaserad process hämtar nya poolrecensioner varje måndag 03:00 UTC fö
 
 ## Kostnad
 
-Per vecka: högst 25 hotell × 2 API-anrop, och vid AI-klassning en liten batch per hotell, uppskattningsvis ett par krediter per vecka.
+Per vecka: högst 25 hotell × 2 API-anrop och en kort AI-batch per hotell med nya recensioner, uppskattningsvis ett par krediter per vecka. Hotell utan nya recensioner anropar inte AI:n. Ett krediteller policyfel (402/403) pausar processen till nästa vecka i stället för att försöka igen.
