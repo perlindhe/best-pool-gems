@@ -15,6 +15,13 @@
       "when": 1796197449242,
       "tag": "0001_restrict_scoring_tables_public_read",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796746777131,
+      "tag": "0002_review_ingest",
+      "breakpoints": true
     }
   ]
 }

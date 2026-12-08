@@ -136,9 +136,12 @@ const MONTHS_24_MS = 1000 * 60 * 60 * 24 * 365.25 * 2;
 export const POOL_TERMS = [
   "pool", "pools", "swimming pool", "indoor pool", "outdoor pool", "rooftop pool", "infinity pool",
   "pool area", "poolside", "pool deck", "plunge pool", "lap pool", "water temperature",
-  "sunbeds by the pool",
+  "sunbeds by the pool", "loungers by the pool", "kids pool", "pool bar",
+  // Common equivalents in other review languages
+  "piscina", "piscinas", "piscine", "piscines", "schwimmbad", "freibad", "hallenbad",
+  "poolen", "poolerna", "poolområdet", "bassäng", "bassängen", "zwembad",
 ];
-const POOL_TERM_RE = new RegExp(`\\b(${POOL_TERMS.map((t) => t.replace(/ /g, "\\s+")).join("|")})\\b`, "i");
+const POOL_TERM_RE = new RegExp(`(?<![\\p{L}\\p{N}])(${POOL_TERMS.map((t) => t.replace(/ /g, "\\s+")).join("|")})(?![\\p{L}\\p{N}])`, "iu");
 
 /** True when the review text itself mentions the pool (whole-word, case-insensitive). */
 export function isPoolSpecific(text: string | null | undefined): boolean {

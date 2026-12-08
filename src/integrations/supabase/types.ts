@@ -661,10 +661,12 @@ export type Database = {
           approved_at: string | null
           approved_by: string | null
           author: string | null
+          classification_confidence: number | null
           created_at: string
           editor_relevance: string | null
           editor_sentiment: string | null
           excluded_reason: string | null
+          external_review_id: string | null
           hotel_id: string
           id: string
           is_duplicate_of: string | null
@@ -685,10 +687,12 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           author?: string | null
+          classification_confidence?: number | null
           created_at?: string
           editor_relevance?: string | null
           editor_sentiment?: string | null
           excluded_reason?: string | null
+          external_review_id?: string | null
           hotel_id: string
           id?: string
           is_duplicate_of?: string | null
@@ -708,10 +712,12 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           author?: string | null
+          classification_confidence?: number | null
           created_at?: string
           editor_relevance?: string | null
           editor_sentiment?: string | null
           excluded_reason?: string | null
+          external_review_id?: string | null
           hotel_id?: string
           id?: string
           is_duplicate_of?: string | null
@@ -995,6 +1001,80 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      review_ingest_checks: {
+        Row: {
+          checked_at: string
+          hotel_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string
+          hotel_id: string
+        }
+        Update: {
+          checked_at?: string
+          hotel_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_ingest_checks_hotel_id_fkey"
+            columns: ["hotel_id"]
+            isOneToOne: true
+            referencedRelation: "hotels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_ingest_checks_hotel_id_fkey"
+            columns: ["hotel_id"]
+            isOneToOne: true
+            referencedRelation: "public_hotels_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      review_ingest_runs: {
+        Row: {
+          details: NonNullable<Json>
+          errors_count: number
+          finished_at: string | null
+          hotels_checked: number
+          id: string
+          reviews_accepted: number
+          reviews_fetched: number
+          reviews_rejected: number
+          scores_updated: number
+          started_at: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          details?: NonNullable<Json>
+          errors_count?: number
+          finished_at?: string | null
+          hotels_checked?: number
+          id?: string
+          reviews_accepted?: number
+          reviews_fetched?: number
+          reviews_rejected?: number
+          scores_updated?: number
+          started_at?: string
+          status?: string
+        }
+        Update: {
+          details?: NonNullable<Json>
+          errors_count?: number
+          finished_at?: string | null
+          hotels_checked?: number
+          id?: string
+          reviews_accepted?: number
+          reviews_fetched?: number
+          reviews_rejected?: number
+          scores_updated?: number
+          started_at?: string
+          status?: string
+        }
+        Relationships: []
       }
       scoring_settings: {
         Row: {
