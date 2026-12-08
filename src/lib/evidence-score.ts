@@ -131,6 +131,20 @@ export type SentimentBreakdown = {
 
 const MONTHS_24_MS = 1000 * 60 * 60 * 24 * 365.25 * 2;
 
+/** Pool terms a review must contain to count (checked on the review text only). */
+export const POOL_TERMS = [
+  "pool", "pools", "swimming pool", "indoor pool", "outdoor pool", "rooftop pool", "infinity pool",
+  "pool area", "poolside", "pool deck", "plunge pool", "lap pool", "water temperature",
+  "sunbeds by the pool",
+];
+const POOL_TERM_RE = new RegExp(`\\b(${POOL_TERMS.map((t) => t.replace(/ /g, "\\s+")).join("|")})\\b`, "i");
+
+/** True when the review text itself mentions the pool (whole-word, case-insensitive). */
+export function isPoolSpecific(text: string | null | undefined): boolean {
+  if (!text) return false;
+  return POOL_TERM_RE.test(text);
+}
+
 /** Deduplicate, drop owner copy, cap per stay, and count the sentiment mix. */
 export function summarizeComments(
   comments: PoolComment[],
@@ -146,6 +160,8 @@ export function summarizeComments(
 
   for (const c of comments) {
     if (c.excluded) continue;
+    // Checked before sentiment: a review that never mentions the pool is not_pool_specific.
+    if (!isPoolSpecific(c.text)) continue;
     if (c.isOwnerContent) {
       ownerContentRemoved += 1;
       continue;

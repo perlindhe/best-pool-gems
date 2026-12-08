@@ -1,3 +1,4 @@
+import { isPoolSpecific } from "@/lib/evidence-score";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import type { EvidenceScoreView as EvidenceScoreRecord } from "@/components/EvidenceScorePanel";
@@ -195,9 +196,10 @@ type CommentRow = {
 };
 
 /** positive / mixed / critical for a countable pool comment, else null. */
-export function relevantSentiment(c: CommentRow): PoolQuote["sentiment"] | null {
+export function relevantSentiment(c: CommentRow & { raw_text?: unknown }): PoolQuote["sentiment"] | null {
   const rel = (c.editor_relevance ?? c.relevance) as string | null;
   const s = (c.editor_sentiment ?? c.sentiment) as string | null;
+  if (!isPoolSpecific(c.raw_text as string | null)) return null;
   if (rel !== "pool" || c.is_duplicate_of || c.excluded_reason || c.is_owner_content === true) return null;
   if (s === "positive") return "positive";
   if (s === "mixed") return "mixed";

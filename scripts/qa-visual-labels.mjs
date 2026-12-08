@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 /** Status labels, conflict hiding and card text rules. Run: bun scripts/qa-visual-labels.mjs */
+import { isPoolSpecific, summarizeComments } from "/dev-server/src/lib/evidence-score.ts";
 import { primaryStatusLabel, conflictingFactKeys, cardFacts, keyFacts, cardPoolSummary, cleanPublicText, CONFIDENCE_LABEL, getHotelDisplayWarnings } from "/dev-server/src/lib/hotel-status.ts";
 
 let pass = 0, fail = 0;
@@ -31,5 +32,12 @@ check("warn: no summary → missing_pool_summary", w({ hero_photo_url: "https://
 check("warn: pool_count ≠ shared → conflicting_pool_count", w({ pool_count: 3 }).includes("conflicting_pool_count"));
 check("warn: heated contradiction → conflicting_heating", w({ heated_state: "not_heated", heated_pool: true }).includes("conflicting_heating"));
 check("warn: unapproved → missing_pool_score", w({ pool_score_approved: false }).includes("missing_pool_score"));
+const cm = (text, sentiment = "positive", i = 0) => ({ id: String(i), source: "web", sourceUrl: null, author: `a${i}`, publishedAt: null, text, sentiment, isOwnerContent: false, stayGroupKey: null });
+check("comment mentioning pool counts", isPoolSpecific("The pool was warm and quiet"));
+check("comment without pool terms excluded", !isPoolSpecific("Great service and a lovely breakfast"));
+const sc = summarizeComments([cm("The pool was lovely", "positive", 1), cm("Wonderful staff, great rooms", "positive", 2), cm("Rooftop pool too busy", "negative", 3)]);
+check("excluded comment affects neither count nor sentiment", sc.relevant === 2 && sc.positive === 1 && sc.negative === 1);
+check("Bvlgari-style review without pool terms excluded", !isPoolSpecific("Our stay at Bvlgari Hotel London was truly exceptional — the service was flawless."));
+check("fewer than three relevant comments → Pool Score pending", primaryStatusLabel(h({ pool_review_count: 2 })) === "Score pending");
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

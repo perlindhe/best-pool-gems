@@ -49,7 +49,7 @@ import {
   GitCompareArrows,
 } from "lucide-react";
 import type { HotelPhoto } from "@/server/hotel-detail.server";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/hotels/$slug")({
@@ -206,6 +206,9 @@ function HotelDetailPage() {
   const heroUrl = noPool ? null : (photos[0]?.url ?? hotel.cover_image_url ?? null);
   // One try only: on failure the <img> is removed and the compact gradient hero shows.
   const [heroError, setHeroError] = useState(false);
+  useEffect(() => {
+    setHeroError(false);
+  }, [heroUrl, hotel.id]);
   const hero = heroError ? null : heroUrl;
   const poolSummary = describePoolMix(counts);
   const keyFacts: string[] = noPool ? [] : [
@@ -276,7 +279,7 @@ function HotelDetailPage() {
           />
         )}
         <div className={`absolute inset-0 -z-10 ${hero ? "bg-gradient-overlay" : "bg-gradient-aqua"}`} />
-        <div className={`mx-auto flex ${hero ? "min-h-[88vh]" : "min-h-[340px]"} max-w-6xl flex-col justify-end px-6 ${hero ? "pb-20 pt-28" : "pb-12 pt-24"}`}>
+        <div className={`mx-auto flex ${hero ? "min-h-[88vh]" : "min-h-[62vh]"} max-w-6xl flex-col justify-end px-6 ${hero ? "pb-20 pt-28" : "pb-12 pt-24"}`}>
           <Link
             to="/rankings"
             className="text-xs uppercase tracking-[0.3em] text-on-image/90 hover:underline"
