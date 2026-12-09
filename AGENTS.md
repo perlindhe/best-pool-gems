@@ -9,3 +9,4 @@
 - Guest comments count toward Pool Score and appear on profiles only when isPoolSpecific (src/lib/evidence-score.ts) finds a pool term in the review text — why: reviews that never mention the pool must not affect the score.
 - /admin/pool-quality is read-only and derives every value from listCanonicalHotels + calculatePoolScore/qualityStatus/poolQualityNextAction (hotel-status.ts) — why: admin numbers must match public pages exactly.
 - Ranked = high/medium/preliminary (hasNumberedPlace); order comes only from compareRanked in hotel-status.ts; pending hotels never get a number or count as ranked — why: one ranking order everywhere.
+- Review ingest call caps (per run, per month, min interval, recheck days, source stop on 429/403) live only in src/lib/review-ingest.ts and are enforced inside runReviewIngest, not the route — why: extra scheduler/route calls can never spend more credits or source quota.

@@ -181,3 +181,48 @@ export function selectHotels(rows: IngestCandidate[], limit = INGEST_MAX_HOTELS)
     .slice(0, limit);
   return { picked, skipped };
 }
+
+/* ------------------------------ budget guards ------------------------------ */
+
+export const MAX_SOURCE_CALLS_PER_MONTH = 250;
+export const MAX_AI_CALLS_PER_MONTH = 100;
+export const MIN_DAYS_BETWEEN_RUNS = 6;
+export const RECHECK_DAYS = 28;
+export const MAX_CONSECUTIVE_ERRORS = 3;
+/** Worst case per hotel: one call per source + one AI call. */
+export const SOURCE_CALLS_PER_HOTEL = 2;
+
+export type RunLogRow = { started_at: string; status: string; source_calls: number; ai_calls: number };
+
+export type BudgetDecision =
+  | { ok: true; maxHotels: number }
+  | { ok: false; reason: "too_soon" | "monthly_source_cap" | "monthly_ai_cap" };
+
+/** Decides if a run may start and how many hotels it may touch so no cap can be crossed. */
+export function budgetCheck(runs: RunLogRow[], now: Date, limit = INGEST_MAX_HOTELS): BudgetDecision {
+  const lastOk = runs
+    .filter((r) => r.status === "completed" || r.status === "paused_credit")
+    .map((r) => Date.parse(r.started_at))
+    .sort((a, b) => b - a)[0];
+  if (lastOk && now.getTime() - lastOk < MIN_DAYS_BETWEEN_RUNS * 86400000) return { ok: false, reason: "too_soon" };
+  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  const month = runs.filter((r) => Date.parse(r.started_at) >= monthStart);
+  const src = month.reduce((s, r) => s + (r.source_calls ?? 0), 0);
+  const ai = month.reduce((s, r) => s + (r.ai_calls ?? 0), 0);
+  const srcLeft = MAX_SOURCE_CALLS_PER_MONTH - src;
+  const aiLeft = MAX_AI_CALLS_PER_MONTH - ai;
+  if (srcLeft < SOURCE_CALLS_PER_HOTEL) return { ok: false, reason: "monthly_source_cap" };
+  if (aiLeft < 1) return { ok: false, reason: "monthly_ai_cap" };
+  return { ok: true, maxHotels: Math.min(limit, Math.floor(srcLeft / SOURCE_CALLS_PER_HOTEL), aiLeft) };
+}
+
+/** True when a hotel was checked recently enough to skip. */
+export function recentlyChecked(lastCheckedAt: string | null | undefined, now: Date): boolean {
+  if (!lastCheckedAt) return false;
+  return now.getTime() - Date.parse(lastCheckedAt) < RECHECK_DAYS * 86400000;
+}
+
+/** Source error that means "stop calling this source for the rest of the run". */
+export function isQuotaStatus(status: number): boolean {
+  return status === 429 || status === 403;
+}

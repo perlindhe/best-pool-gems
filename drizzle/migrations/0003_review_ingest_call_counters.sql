@@ -1,0 +1,1 @@
+ALTER TABLE public.review_ingest_runs ADD COLUMN source_calls integer NOT NULL DEFAULT 0, ADD COLUMN ai_calls integer NOT NULL DEFAULT 0;

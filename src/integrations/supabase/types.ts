@@ -1035,6 +1035,7 @@ export type Database = {
       }
       review_ingest_runs: {
         Row: {
+          ai_calls: number
           details: NonNullable<Json>
           errors_count: number
           finished_at: string | null
@@ -1044,11 +1045,13 @@ export type Database = {
           reviews_fetched: number
           reviews_rejected: number
           scores_updated: number
+          source_calls: number
           started_at: string
           status: string
         }
         ComputedFields: never
         Insert: {
+          ai_calls?: number
           details?: NonNullable<Json>
           errors_count?: number
           finished_at?: string | null
@@ -1058,10 +1061,12 @@ export type Database = {
           reviews_fetched?: number
           reviews_rejected?: number
           scores_updated?: number
+          source_calls?: number
           started_at?: string
           status?: string
         }
         Update: {
+          ai_calls?: number
           details?: NonNullable<Json>
           errors_count?: number
           finished_at?: string | null
@@ -1071,6 +1076,7 @@ export type Database = {
           reviews_fetched?: number
           reviews_rejected?: number
           scores_updated?: number
+          source_calls?: number
           started_at?: string
           status?: string
         }

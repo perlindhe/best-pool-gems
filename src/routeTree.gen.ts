@@ -50,6 +50,7 @@ import { Route as ApiPublicHooksRunIntegrityRouteImport } from './routes/api/pub
 import { Route as ApiPublicHooksVerifyPoolExistenceRouteImport } from './routes/api/public/hooks/verify-pool-existence'
 import { Route as ApiPublicHooksWriteEditorialRouteImport } from './routes/api/public/hooks/write-editorial'
 import { Route as ApiPublicHotelsSlugRouteImport } from './routes/api/public/hotels.$slug'
+import { Route as ApiPublicJobsReviewIngestRouteImport } from './routes/api/public/jobs/review-ingest'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -268,6 +269,12 @@ const ApiPublicHotelsSlugRoute = ApiPublicHotelsSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => ApiPublicHotelsRoute,
 } as any)
+const ApiPublicJobsReviewIngestRoute =
+  ApiPublicJobsReviewIngestRouteImport.update({
+    id: '/api/public/jobs/review-ingest',
+    path: '/api/public/jobs/review-ingest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -311,6 +318,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/verify-pool-existence': typeof ApiPublicHooksVerifyPoolExistenceRoute
   '/api/public/hooks/write-editorial': typeof ApiPublicHooksWriteEditorialRoute
   '/api/public/hotels/$slug': typeof ApiPublicHotelsSlugRoute
+  '/api/public/jobs/review-ingest': typeof ApiPublicJobsReviewIngestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -354,6 +362,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/verify-pool-existence': typeof ApiPublicHooksVerifyPoolExistenceRoute
   '/api/public/hooks/write-editorial': typeof ApiPublicHooksWriteEditorialRoute
   '/api/public/hotels/$slug': typeof ApiPublicHotelsSlugRoute
+  '/api/public/jobs/review-ingest': typeof ApiPublicJobsReviewIngestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -398,6 +407,7 @@ export interface FileRoutesById {
   '/api/public/hooks/verify-pool-existence': typeof ApiPublicHooksVerifyPoolExistenceRoute
   '/api/public/hooks/write-editorial': typeof ApiPublicHooksWriteEditorialRoute
   '/api/public/hotels/$slug': typeof ApiPublicHotelsSlugRoute
+  '/api/public/jobs/review-ingest': typeof ApiPublicJobsReviewIngestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -443,6 +453,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/verify-pool-existence'
     | '/api/public/hooks/write-editorial'
     | '/api/public/hotels/$slug'
+    | '/api/public/jobs/review-ingest'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -486,6 +497,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/verify-pool-existence'
     | '/api/public/hooks/write-editorial'
     | '/api/public/hotels/$slug'
+    | '/api/public/jobs/review-ingest'
   id:
     | '__root__'
     | '/'
@@ -529,6 +541,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/verify-pool-existence'
     | '/api/public/hooks/write-editorial'
     | '/api/public/hotels/$slug'
+    | '/api/public/jobs/review-ingest'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -572,6 +585,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRunIntegrityRoute: typeof ApiPublicHooksRunIntegrityRoute
   ApiPublicHooksVerifyPoolExistenceRoute: typeof ApiPublicHooksVerifyPoolExistenceRoute
   ApiPublicHooksWriteEditorialRoute: typeof ApiPublicHooksWriteEditorialRoute
+  ApiPublicJobsReviewIngestRoute: typeof ApiPublicJobsReviewIngestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -863,6 +877,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHotelsSlugRouteImport
       parentRoute: typeof ApiPublicHotelsRoute
     }
+    '/api/public/jobs/review-ingest': {
+      id: '/api/public/jobs/review-ingest'
+      path: '/api/public/jobs/review-ingest'
+      fullPath: '/api/public/jobs/review-ingest'
+      preLoaderRoute: typeof ApiPublicJobsReviewIngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -923,6 +944,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksVerifyPoolExistenceRoute:
     ApiPublicHooksVerifyPoolExistenceRoute,
   ApiPublicHooksWriteEditorialRoute: ApiPublicHooksWriteEditorialRoute,
+  ApiPublicJobsReviewIngestRoute: ApiPublicJobsReviewIngestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

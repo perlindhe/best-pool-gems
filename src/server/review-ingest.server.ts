@@ -16,6 +16,11 @@ import {
   selectHotels,
   validateReview,
   INGEST_MAX_REVIEWS_PER_HOTEL,
+  MAX_CONSECUTIVE_ERRORS,
+  budgetCheck,
+  isQuotaStatus,
+  recentlyChecked,
+  type RunLogRow,
   type AiVerdict,
   type IncomingReview,
   type IngestCandidate,
@@ -29,6 +34,16 @@ export type IngestDeps = {
 };
 
 export class CreditError extends Error {}
+/** HTTP failure from a review source; status lets the run stop calling a source on quota errors. */
+export class SourceError extends Error {
+  constructor(public source: "google" | "tripadvisor", public status: number) {
+    super(`${source} ${status}`);
+  }
+}
+
+/** Per-run call counters and sources switched off after a quota error. */
+export type RunBudget = { sourceCalls: number; aiCalls: number; blocked: Set<"google" | "tripadvisor"> };
+export const newBudget = (): RunBudget => ({ sourceCalls: 0, aiCalls: 0, blocked: new Set() });
 
 /* ----------------------------- fetchers ----------------------------- */
 
@@ -38,7 +53,7 @@ async function fetchGoogle(placeId: string): Promise<IncomingReview[]> {
   const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
     headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "reviews,googleMapsUri" },
   });
-  if (!res.ok) throw new Error(`Google Places ${res.status}`);
+  if (!res.ok) throw new SourceError("google", res.status);
   const json = (await res.json()) as {
     googleMapsUri?: string;
     reviews?: Array<{ name?: string; text?: { text?: string }; originalText?: { text?: string }; publishTime?: string; authorAttribution?: { displayName?: string } }>;
@@ -60,7 +75,7 @@ async function fetchTripadvisor(locationId: string): Promise<IncomingReview[]> {
     `https://api.content.tripadvisor.com/api/v1/location/${encodeURIComponent(locationId)}/reviews?key=${encodeURIComponent(key)}&language=en`,
     { headers: { Accept: "application/json" } },
   );
-  if (!res.ok) throw new Error(`Tripadvisor ${res.status}`);
+  if (!res.ok) throw new SourceError("tripadvisor", res.status);
   const json = (await res.json()) as {
     data?: Array<{ id?: number | string; text?: string; url?: string; published_date?: string; user?: { username?: string } }>;
   };
@@ -171,13 +186,20 @@ export async function processHotel(
   ids: Array<{ source: "google" | "tripadvisor"; id: string }>,
   known: Set<string>,
   deps: IngestDeps,
+  budget: RunBudget = newBudget(),
 ): Promise<HotelOutcome> {
   const errors: string[] = [];
   const raw: IncomingReview[] = [];
+  // At most one call per source per hotel; no retries. A quota answer (429/403) blocks that source for the run.
+  const seen = new Set<string>();
   for (const m of ids) {
+    if (budget.blocked.has(m.source) || seen.has(m.source)) continue;
+    seen.add(m.source);
+    budget.sourceCalls++;
     try {
       raw.push(...(await deps.fetchReviews(m.source, m.id)));
     } catch (e) {
+      if (e instanceof SourceError && isQuotaStatus(e.status)) budget.blocked.add(m.source);
       errors.push(`${m.source}: ${(e as Error).message}`);
     }
   }
@@ -203,6 +225,7 @@ export async function processHotel(
   }
   let accepted = 0;
   if (toClassify.length) {
+    budget.aiCalls++;
     const verdicts = await deps.classify(hotel.name, toClassify.map((r) => r.text));
     toClassify.forEach((r, i) => {
       const v = verdicts[i] ?? { aboutPool: true, describesPool: true, sentiment: "unsure" as const, confidence: 0, ownerContent: false };
@@ -259,6 +282,23 @@ export async function runReviewIngest(deps?: IngestDeps, opts: { limit?: number 
     .single();
   if (lockErr || !run) return { skipped: "already_running" as const };
 
+  // Budget gate: minimum interval between runs and monthly call caps (from the run log).
+  const { data: pastRuns } = await supabaseAdmin
+    .from("review_ingest_runs")
+    .select("started_at, status, source_calls, ai_calls")
+    .neq("id", run.id)
+    .gte("started_at", new Date(Date.now() - 40 * 86400000).toISOString());
+  const gate = budgetCheck((pastRuns ?? []) as RunLogRow[], d.now(), opts.limit);
+  if (!gate.ok) {
+    await supabaseAdmin
+      .from("review_ingest_runs")
+      .update({ status: `skipped_${gate.reason}`, finished_at: new Date().toISOString() })
+      .eq("id", run.id);
+    return { runId: run.id, skipped: gate.reason };
+  }
+  const budget = newBudget();
+  let consecutiveErrors = 0;
+
   const stats = { hotels_checked: 0, reviews_fetched: 0, reviews_accepted: 0, reviews_rejected: 0, scores_updated: 0, errors_count: 0 };
   const errors: string[] = [];
   let status = "completed";
@@ -285,9 +325,21 @@ export async function runReviewIngest(deps?: IngestDeps, opts: { limit?: number 
       has_external_id: (idsByHotel.get(h.id)?.length ?? 0) > 0,
       last_checked_at: checkedAt.get(h.id) ?? null,
     }));
-    const { picked } = selectHotels(candidates, opts.limit);
+    const now0 = d.now();
+    const { picked } = selectHotels(
+      candidates.filter((c) => !recentlyChecked(c.last_checked_at, now0)),
+      gate.maxHotels,
+    );
 
     for (const h of picked) {
+      if (budget.blocked.size >= 2) {
+        status = "stopped_source_quota";
+        break;
+      }
+      if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+        status = "stopped_errors";
+        break;
+      }
       try {
         const { data: existing } = await supabaseAdmin
           .from("pool_comments")
@@ -304,7 +356,8 @@ export async function runReviewIngest(deps?: IngestDeps, opts: { limit?: number 
             author: null,
           }).forEach((k) => known.add(k));
 
-        const out = await processHotel({ id: h.id, name: h.name ?? "" }, idsByHotel.get(h.id) ?? [], known, d);
+        const out = await processHotel({ id: h.id, name: h.name ?? "" }, idsByHotel.get(h.id) ?? [], known, d, budget);
+        consecutiveErrors = out.errors.length > 0 && out.fetched === 0 ? consecutiveErrors + 1 : 0;
         stats.hotels_checked++;
         stats.reviews_fetched += out.fetched;
         stats.reviews_rejected += out.rejected;
@@ -328,6 +381,7 @@ export async function runReviewIngest(deps?: IngestDeps, opts: { limit?: number 
           break;
         }
         errors.push(`${h.slug}: ${(e as Error).message}`);
+        consecutiveErrors++;
       }
     }
   } catch (e) {
@@ -338,8 +392,8 @@ export async function runReviewIngest(deps?: IngestDeps, opts: { limit?: number 
     if (errors.length) console.error("[review-ingest]", errors.slice(0, 20));
     await supabaseAdmin
       .from("review_ingest_runs")
-      .update({ ...stats, status, finished_at: new Date().toISOString(), details: { errors: errors.slice(0, 50) } })
+      .update({ ...stats, source_calls: budget.sourceCalls, ai_calls: budget.aiCalls, status, finished_at: new Date().toISOString(), details: { errors: errors.slice(0, 50) } })
       .eq("id", run.id);
   }
-  return { runId: run.id, status, ...stats };
+  return { runId: run.id, status, ...stats, sourceCalls: budget.sourceCalls, aiCalls: budget.aiCalls };
 }
