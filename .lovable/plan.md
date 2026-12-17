@@ -9,6 +9,10 @@ Endast steg 1 i den uppladdade specifikationen. Steg 2–5 påbörjas inte.
 - Av 1 644 sparade recensioner räknas 312 i dag. Med den striktare regeln skulle 268 fortsatt räknas, 43 bli "too_generic" och 1 bli "not_pool_specific". Det är en förhandsräkning; inget har ändrats.
 - De två exemplen från Cap Vermell och Bvlgari är i databasen inledningen på längre recensioner. Längre ner beskriver båda poolen konkret (Cap Vermell: "The pool area is beautiful, although ... on the smaller side ... plenty of loungers"; Bvlgari: "the pool is truly the best we've seen in London"). De ser generella ut på sajten eftersom profilsidan visar recensionens första 420 tecken i stället för stycket om poolen.
 
+## Beslut
+
+Hela recensionstexten bedöms. De fullständiga Cap Vermell- och Bvlgari-recensionerna fortsätter därför räknas, eftersom de beskriver poolen längre ner. De korta utdragen i specifikationen (utan poolstycket) ger `not_pool_specific` och testas så. Att profilsidan visar poolstycket i stället för inledningen hör till steg 5.
+
 ## Ändringar
 
 1. En central funktion `classifyPoolSpecificity(reviewText)` som returnerar `pool_specific`, `too_generic` eller `not_pool_specific`.
