@@ -1175,6 +1175,55 @@ export type Database = {
         }
         Relationships: []
       }
+      weekly_check_runs: {
+        Row: {
+          details: NonNullable<Json>
+          duplicates: number
+          errors_count: number
+          finished_at: string | null
+          hotels_hidden: number
+          hotels_recalculated: number
+          id: string
+          new_reviews: number
+          reviews_accepted: number
+          reviews_rejected: number
+          started_at: string
+          status: string
+          warnings_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          details?: NonNullable<Json>
+          duplicates?: number
+          errors_count?: number
+          finished_at?: string | null
+          hotels_hidden?: number
+          hotels_recalculated?: number
+          id?: string
+          new_reviews?: number
+          reviews_accepted?: number
+          reviews_rejected?: number
+          started_at?: string
+          status?: string
+          warnings_count?: number
+        }
+        Update: {
+          details?: NonNullable<Json>
+          duplicates?: number
+          errors_count?: number
+          finished_at?: string | null
+          hotels_hidden?: number
+          hotels_recalculated?: number
+          id?: string
+          new_reviews?: number
+          reviews_accepted?: number
+          reviews_rejected?: number
+          started_at?: string
+          status?: string
+          warnings_count?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       hotel_pool_summary: {

@@ -175,7 +175,7 @@ export async function defaultDeps(): Promise<IngestDeps> {
 
 /* ------------------------------ per hotel ------------------------------ */
 
-export type HotelOutcome = { fetched: number; accepted: number; rejected: number; rows: Record<string, unknown>[]; errors: string[] };
+export type HotelOutcome = { fetched: number; accepted: number; rejected: number; duplicates: number; rows: Record<string, unknown>[]; errors: string[] };
 
 /**
  * Pure-ish core for one hotel: validate, dedupe, filter, classify. Returns the
@@ -235,7 +235,7 @@ export async function processHotel(
       rows.push(baseRow(hotel.id, r, { relevance: d.relevance, sentiment: d.sentiment, excluded: d.excludedReason, confidence: v.confidence, owner: v.ownerContent }));
     });
   }
-  return { fetched: raw.length, accepted, rejected, rows, errors };
+  return { fetched: raw.length, accepted, rejected, duplicates, rows, errors };
 }
 
 function baseRow(
@@ -299,6 +299,8 @@ export async function runReviewIngest(deps?: IngestDeps, opts: { limit?: number 
   }
   const budget = newBudget();
   let consecutiveErrors = 0;
+  let duplicatesSkipped = 0;
+  let inserted = 0;
 
   const stats = { hotels_checked: 0, reviews_fetched: 0, reviews_accepted: 0, reviews_rejected: 0, scores_updated: 0, errors_count: 0 };
   const errors: string[] = [];
@@ -362,15 +364,17 @@ export async function runReviewIngest(deps?: IngestDeps, opts: { limit?: number 
         stats.hotels_checked++;
         stats.reviews_fetched += out.fetched;
         stats.reviews_rejected += out.rejected;
+        duplicatesSkipped += out.duplicates;
         errors.push(...out.errors.map((e) => `${h.slug}: ${e}`));
-        let inserted = 0;
+        let insertedHere = 0;
         for (const row of out.rows) {
           const { error } = await supabaseAdmin.from("pool_comments").insert(row as never);
-          if (!error) inserted++;
+          if (!error) insertedHere++;
           else if (error.code !== "23505") errors.push(`${h.slug}: insert ${error.code}`);
         }
         stats.reviews_accepted += out.accepted;
-        if (out.accepted > 0 && inserted > 0) {
+        inserted += insertedHere;
+        if (out.accepted > 0 && insertedHere > 0) {
           await d.rescore(h.id);
           stats.scores_updated++;
         }
@@ -396,5 +400,5 @@ export async function runReviewIngest(deps?: IngestDeps, opts: { limit?: number 
       .update({ ...stats, source_calls: budget.sourceCalls, ai_calls: budget.aiCalls, status, finished_at: new Date().toISOString(), details: { errors: errors.slice(0, 50) } })
       .eq("id", run.id);
   }
-  return { runId: run.id, status, ...stats, sourceCalls: budget.sourceCalls, aiCalls: budget.aiCalls };
+  return { runId: run.id, status, ...stats, duplicates: duplicatesSkipped, inserted, sourceCalls: budget.sourceCalls, aiCalls: budget.aiCalls };
 }

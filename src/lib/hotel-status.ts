@@ -647,6 +647,9 @@ type DisplayHotel = StatusHotel & {
   name?: string | null;
   city?: string | null;
   city_slug?: string | null;
+  country?: string | null;
+  official_url?: string | null;
+  primary_source_url?: string | null;
   hero_photo_url?: string | null;
   cover_image_url?: string | null;
   photo_urls?: string[] | null;
@@ -674,6 +677,8 @@ export function canDisplayHotel(h: DisplayHotel): { canDisplay: boolean; missing
   const missing: string[] = [];
   if (isMissingValue(h.name)) missing.push("name");
   if (isMissingValue(h.city) && isMissingValue(h.city_slug)) missing.push("destination");
+  if (isMissingValue(h.country)) missing.push("country");
+  if (isMissingValue(h.official_url) && isMissingValue(h.primary_source_url)) missing.push("officialSource");
   const images = [h.hero_photo_url, ...(h.photo_urls ?? []), h.cover_image_url].filter(
     (u): u is string => typeof u === "string" && /^https?:\/\//.test(u.trim()),
   );

@@ -20,7 +20,7 @@ const hotel = (o = {}) => ({
   ...o,
 });
 const display = (o = {}) => ({
-  name: "Hotel A", city: "Barcelona", city_slug: "barcelona", hero_photo_url: "https://x.example/a.jpg",
+  name: "Hotel A", city: "Barcelona", city_slug: "barcelona", country: "Spain", official_url: "https://hotel-a.example", hero_photo_url: "https://x.example/a.jpg",
   why_included: "A long rooftop pool with sea views and plenty of loungers.", shared_pool_count: 1,
   heated_state: "heated", ...o,
 });

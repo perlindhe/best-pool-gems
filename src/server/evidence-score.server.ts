@@ -660,7 +660,12 @@ export async function buildEvidenceReport(hotelId: string): Promise<EvidenceRepo
 
 /** Compute and persist. Publishing still requires an editor's approval. */
 export async function saveEvidenceReport(hotelId: string) {
-  const report = await buildEvidenceReport(hotelId);
+  return persistEvidenceReport(await buildEvidenceReport(hotelId));
+}
+
+/** Stores an already computed report (used by the weekly check, which computes everything first). */
+export async function persistEvidenceReport(report: EvidenceReport) {
+  const hotelId = report.hotelId;
   const { error } = await supabaseAdmin.from("pool_scores_evidence").upsert(
     {
       hotel_id: hotelId,
