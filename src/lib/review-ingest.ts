@@ -2,7 +2,7 @@
  * Pure rules for the weekly pool-review process (no I/O, fully testable).
  * The runner lives in src/server/review-ingest.server.ts.
  */
-import { commentHash, isPoolSpecific, POOL_TERMS } from "@/lib/evidence-score";
+import { classifyPoolSpecificity, commentHash } from "@/lib/evidence-score";
 import { calculatePoolScore, type StatusHotel } from "@/lib/hotel-status";
 
 export const INGEST_MAX_HOTELS = 25;
@@ -47,47 +47,10 @@ export function validateReview(r: IncomingReview, now: Date = new Date()): Rejec
   return null;
 }
 
-/** Words that describe an aspect of the pool (quality, size, temperature, crowding, view, loungers, service, experience). */
-const ASPECT_WORDS = [
-  "clean", "dirty", "spotless", "filthy", "warm", "cold", "freezing", "chilly", "heated", "unheated", "temperature",
-  "big", "large", "huge", "small", "tiny", "long", "deep", "shallow", "size",
-  "crowded", "overcrowded", "busy", "packed", "quiet", "peaceful", "calm", "noisy", "loud", "empty",
-  "view", "views", "sunset", "sea", "ocean", "skyline", "rooftop", "infinity",
-  "sunbed", "sunbeds", "lounger", "loungers", "towel", "towels", "umbrella", "umbrellas", "shade", "chairs",
-  "staff", "service", "attendant", "waiter", "drinks", "cocktail", "cocktails", "music", "dj",
-  "loved", "love", "great", "amazing", "beautiful", "lovely", "nice", "perfect", "wonderful", "best", "stunning",
-  "fantastic", "gorgeous", "enjoyed", "relaxing", "relaxed", "disappointing", "disappointed", "closed", "awful",
-  "terrible", "bad", "poor", "dated", "refreshing", "swim", "swam", "swimming", "highlight",
-];
-const ASPECT_RE = new RegExp(`(?<![\\p{L}])(${ASPECT_WORDS.join("|")})(?![\\p{L}])`, "iu");
-const TERM_RE = new RegExp(`(?<![\\p{L}\\p{N}])(${POOL_TERMS.map((t) => t.replace(/ /g, "\\s+")).join("|")})(?![\\p{L}\\p{N}])`, "iu");
-
-/** Sentences that mention the pool. */
-export function poolSentences(text: string): string[] {
-  return text
-    .split(/(?<=[.!?…])\s+|\n+/)
-    .map((s) => s.trim())
-    .filter((s) => TERM_RE.test(s));
-}
-
-/**
- * True when the pool is only named (e.g. "The hotel has a gym, spa and pool.")
- * and no sentence mentioning it describes any aspect of it.
- */
-export function isTooGeneric(text: string): boolean {
-  const sentences = poolSentences(text);
-  if (sentences.length === 0) return false;
-  return !sentences.some((s) => {
-    const withoutTerms = s.replace(new RegExp(TERM_RE.source, "giu"), " ");
-    return ASPECT_RE.test(withoutTerms);
-  });
-}
-
 /** Pre-AI filter: null = send to the classifier, otherwise the reject reason. */
 export function poolContentReason(text: string): "not_pool_specific" | "too_generic" | null {
-  if (!isPoolSpecific(text)) return "not_pool_specific";
-  if (isTooGeneric(text)) return "too_generic";
-  return null;
+  const c = classifyPoolSpecificity(text);
+  return c === "pool_specific" ? null : c;
 }
 
 export type AiVerdict = {

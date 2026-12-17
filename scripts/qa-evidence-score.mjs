@@ -46,7 +46,7 @@ function makeComments(positive, neutral, negative) {
     for (let k = 0; k < count; k++) {
       i++;
       out.push({
-        text: `${sentiment} pool comment number ${i}`,
+        text: `The pool was warm and clean, ${sentiment} comment number ${i}`,
         sentiment,
         author: `guest-${i}`,
         stayGroupKey: `stay-${i}`,
@@ -273,7 +273,7 @@ console.log("\n== Comment hygiene ==");
 
   const stay = summarizeComments(
     Array.from({ length: 6 }, (_, i) => ({
-      text: `pool note ${i}`,
+      text: `The pool was warm and clean, note ${i}`,
       sentiment: "positive",
       author: "Same Guest",
       stayGroupKey: "stay-1",

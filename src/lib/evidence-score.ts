@@ -149,6 +149,58 @@ export function isPoolSpecific(text: string | null | undefined): boolean {
   return POOL_TERM_RE.test(text);
 }
 
+/** Words that describe an aspect of the pool (quality, size, temperature, crowding, view, loungers, service, experience). */
+const ASPECT_WORDS = [
+  "clean", "dirty", "spotless", "filthy", "warm", "cold", "freezing", "chilly", "heated", "unheated", "temperature",
+  "big", "large", "huge", "small", "smaller", "tiny", "long", "length", "deep", "shallow", "size",
+  "crowded", "overcrowded", "busy", "packed", "quiet", "peaceful", "calm", "noisy", "loud", "empty",
+  "view", "views", "sunset", "sea", "ocean", "skyline", "rooftop", "infinity",
+  "sunbed", "sunbeds", "lounger", "loungers", "towel", "towels", "umbrella", "umbrellas", "shade", "chairs",
+  "staff", "service", "attendant", "waiter", "drinks", "cocktail", "cocktails", "music", "dj",
+  "loved", "love", "great", "amazing", "beautiful", "lovely", "nice", "perfect", "wonderful", "best", "stunning",
+  "fantastic", "gorgeous", "enjoyed", "relaxing", "relaxed", "disappointing", "disappointed", "closed", "awful",
+  "terrible", "bad", "poor", "dated", "refreshing", "swim", "swam", "swimming", "highlight", "highlights",
+  "good", "excellent", "superb", "okay", "okey", "enjoy", "enjoyable", "disappointment", "oasis", "simple",
+  "depth", "deepness", "swimmers", "laps", "full", "spot", "noise", "children", "kids", "cleaning", "cleanliness",
+  "kept", "maintained", "open", "opens", "close", "closes", "hours",
+];
+const ASPECT = `(?:${ASPECT_WORDS.join("|")})`;
+const ASPECT_RE = new RegExp(`(?<![\\p{L}])${ASPECT}(?![\\p{L}])`, "iu");
+const TERM = `(?:${POOL_TERMS.map((t) => t.replace(/ /g, "\\s+")).join("|")})`;
+/** Other facilities a pool is typically listed with. */
+const FACILITY = `(?:gym|gyms|fitness(?:\\s+(?:centre|center|room|area|studio))?|spa|sauna|saunas|steam(?:\\s+room)?|hammam|jacuzzi|hot\\s+tub|restaurant|restaurants|bar|bars|lounge|tennis(?:\\s+courts?)?|beach|garden|gardens|parking|wifi|wi-fi|breakfast|treatment\\s+rooms?)`;
+const JOIN = `(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s*/\\s*|\\s+(?:and|or|plus|&)\\s+)(?:(?:the|a|an|its|their)\\s+)?`;
+/** The pool is one item in a list of facilities ("gym, pool and sauna", "the pool and gym"). */
+const LIST_RE = new RegExp(`(?<![\\p{L}])(?:${FACILITY}${JOIN}${TERM}|${TERM}${JOIN}${FACILITY})(?![\\p{L}])`, "iu");
+/** A describing word right in front of the pool term ("a huge heated pool"). */
+const ADJACENT_RE = new RegExp(`(?<![\\p{L}])${ASPECT}\\s+(?:[\\p{L}-]+\\s+)?${TERM}(?![\\p{L}])`, "iu");
+
+/** Sentences of a review that mention the pool. */
+export function poolSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?…])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => POOL_TERM_RE.test(s));
+}
+
+/** One pool sentence says something about the pool itself, not about a list it is part of. */
+function describesPool(sentence: string): boolean {
+  if (LIST_RE.test(sentence)) return ADJACENT_RE.test(sentence);
+  return ASPECT_RE.test(sentence.replace(new RegExp(POOL_TERM_RE.source, "giu"), " "));
+}
+
+export type PoolSpecificity = "pool_specific" | "too_generic" | "not_pool_specific";
+
+/**
+ * The one rule for whether a review counts as a pool review. Reads the review
+ * text only (never hotel name, description or metadata) and never changes it.
+ * A pool word is required but not enough: a sentence must describe the pool.
+ */
+export function classifyPoolSpecificity(reviewText: string | null | undefined): PoolSpecificity {
+  if (!isPoolSpecific(reviewText)) return "not_pool_specific";
+  return poolSentences(reviewText ?? "").some(describesPool) ? "pool_specific" : "too_generic";
+}
+
 /** Deduplicate, drop owner copy, cap per stay, and count the sentiment mix. */
 export function summarizeComments(
   comments: PoolComment[],
@@ -164,8 +216,8 @@ export function summarizeComments(
 
   for (const c of comments) {
     if (c.excluded) continue;
-    // Checked before sentiment: a review that never mentions the pool is not_pool_specific.
-    if (!isPoolSpecific(c.text)) continue;
+    // Checked before sentiment: only reviews that describe the pool can count.
+    if (classifyPoolSpecificity(c.text) !== "pool_specific") continue;
     if (c.isOwnerContent) {
       ownerContentRemoved += 1;
       continue;

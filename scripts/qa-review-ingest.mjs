@@ -36,5 +36,34 @@ t("google called once then blocked after 429", googleCalls === 1 && budget.block
 t("source calls counted (1 google + 2 tripadvisor)", budget.sourceCalls === 3);
 t("no AI call without pool reviews", budget.aiCalls === 0);
 
+// --- Pool specificity (step 1): one central rule, review text only ---
+{
+  const { classifyPoolSpecificity, summarizeComments } = await import("../src/lib/evidence-score.ts");
+  const { poolContentReason } = await import("../src/lib/review-ingest.ts");
+  const capVermell = "Surprised by the negative reviews as we had a wonderful stay. The staff were friendly and attentive. Our room was beautiful, spacious and had a lovely view over the valley.";
+  const bvlgariGeneral = "Our stay at Bvlgari Hotel London was truly exceptional. The service was warm, attentive and thoughtful throughout.";
+  const bvlgariPool = "The pool is proper length, not a token one, and it was rarely busy.";
+  const bvlgariList = "The amenities such as the gym, pool and sauna exceed any hotel offering.";
+  t("Cap Vermell general review is not_pool_specific", classifyPoolSpecificity(capVermell) === "not_pool_specific");
+  t("Bvlgari general review is not_pool_specific", classifyPoolSpecificity(bvlgariGeneral) === "not_pool_specific");
+  t("Bvlgari pool length review is pool_specific", classifyPoolSpecificity(bvlgariPool) === "pool_specific");
+  t("Bvlgari amenities list is too_generic", classifyPoolSpecificity(bvlgariList) === "too_generic");
+  t("'gym, spa and pool' list is too_generic", classifyPoolSpecificity("The hotel has a gym, spa and pool.") === "too_generic");
+  t("'facilities, including the pool and gym, were good' is too_generic", classifyPoolSpecificity("The facilities, including the pool and gym, were good.") === "too_generic");
+  t("staff/room/value review is not_pool_specific", classifyPoolSpecificity("The staff were friendly, our room was beautiful and the hotel offered excellent value.") === "not_pool_specific");
+  t("description next to the pool word inside a list counts", classifyPoolSpecificity("There is a gym and a huge heated pool.") === "pool_specific");
+  t("pool described later in a long review counts", classifyPoolSpecificity(capVermell + " The pool area is beautiful, although it is on the smaller side, with plenty of loungers available.") === "pool_specific");
+  t("empty or missing text is not_pool_specific", classifyPoolSpecificity("") === "not_pool_specific" && classifyPoolSpecificity(null) === "not_pool_specific");
+  // Only the text argument exists: a hotel name with "pool" in it cannot influence the result.
+  t("function takes the review text only", classifyPoolSpecificity.length === 1);
+  t("weekly ingest uses the same rule", poolContentReason(bvlgariList) === "too_generic" && poolContentReason(capVermell) === "not_pool_specific" && poolContentReason(bvlgariPool) === null);
+  const mk = (text, i) => ({ text, sentiment: "positive", sourceUrl: `https://x.test/${i}`, author: `a${i}`, publishedAt: "2026-06-01" });
+  const sum = summarizeComments([capVermell, bvlgariGeneral, bvlgariPool, bvlgariList].map(mk), now);
+  t("score counts only the pool_specific review", sum.relevant === 1 && sum.positive === 1);
+  const original = bvlgariPool.slice();
+  classifyPoolSpecificity(bvlgariPool);
+  t("review text is left unchanged", bvlgariPool === original);
+}
+
 if (fail) { console.error(`${fail} failed`); process.exit(1); }
 console.log("All review-ingest guard tests passed");

@@ -11,7 +11,7 @@ const check = (name, ok) => { ok ? pass++ : fail++; console.log(`  ${ok ? "ok  "
 const comments = (pos, mixed = 0, neg = 0, neutral = 0) => {
   const out = []; let i = 0;
   for (const [s, n] of [["positive", pos], ["mixed", mixed], ["negative", neg], ["neutral", neutral]])
-    for (let k = 0; k < n; k++) { i++; out.push({ text: `${s} pool ${i}`, sentiment: s, author: `a${i}` }); }
+    for (let k = 0; k < n; k++) { i++; out.push({ text: `The pool was warm and clean, note ${i} (${s})`, sentiment: s, author: `a${i}` }); }
   return summarizeComments(out);
 };
 const hotel = (o = {}) => ({
