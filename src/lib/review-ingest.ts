@@ -29,7 +29,8 @@ export type RejectReason =
   | "missing_id"
   | "duplicate"
   | "not_pool_specific"
-  | "too_generic";
+  | "too_generic"
+  | "uncertain";
 
 /** Basic validation; returns a reject reason or null when the review may continue. */
 export function validateReview(r: IncomingReview, now: Date = new Date()): RejectReason | null {
@@ -48,7 +49,7 @@ export function validateReview(r: IncomingReview, now: Date = new Date()): Rejec
 }
 
 /** Pre-AI filter: null = send to the classifier, otherwise the reject reason. */
-export function poolContentReason(text: string): "not_pool_specific" | "too_generic" | null {
+export function poolContentReason(text: string): "not_pool_specific" | "too_generic" | "uncertain" | null {
   const c = classifyPoolSpecificity(text);
   return c === "pool_specific" ? null : c;
 }

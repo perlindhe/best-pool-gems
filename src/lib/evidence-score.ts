@@ -162,7 +162,8 @@ const ASPECT_WORDS = [
   "terrible", "bad", "poor", "dated", "refreshing", "swim", "swam", "swimming", "highlight", "highlights",
   "good", "excellent", "superb", "okay", "okey", "enjoy", "enjoyable", "disappointment", "oasis", "simple",
   "depth", "deepness", "swimmers", "laps", "full", "spot", "noise", "children", "kids", "cleaning", "cleanliness",
-  "kept", "maintained", "open", "opens", "close", "closes", "hours",
+  "kept", "maintained", "open", "opens", "close", "closes", "hours", "opening", "shaded", "heating",
+  "adults", "adults-only", "child", "child-friendly", "family-friendly", "lifeguard",
 ];
 const ASPECT = `(?:${ASPECT_WORDS.join("|")})`;
 const ASPECT_RE = new RegExp(`(?<![\\p{L}])${ASPECT}(?![\\p{L}])`, "iu");
@@ -183,22 +184,43 @@ export function poolSentences(text: string): string[] {
     .filter((s) => POOL_TERM_RE.test(s));
 }
 
+/** Indoor/outdoor is concrete pool information even though it is part of the pool term. */
+const IN_OUT_RE = /(?<![\p{L}])(?:indoor|outdoor)\s+(?:swimming\s+)?pools?(?![\p{L}])/iu;
+
 /** One pool sentence says something about the pool itself, not about a list it is part of. */
 function describesPool(sentence: string): boolean {
+  if (IN_OUT_RE.test(sentence)) return true;
   if (LIST_RE.test(sentence)) return ADJACENT_RE.test(sentence);
   return ASPECT_RE.test(sentence.replace(new RegExp(POOL_TERM_RE.source, "giu"), " "));
 }
 
-export type PoolSpecificity = "pool_specific" | "too_generic" | "not_pool_specific";
+export type PoolSpecificity = "pool_specific" | "too_generic" | "not_pool_specific" | "uncertain";
+
+/** Lower case, single spaces, plain quotes. Used for the check only; the stored text is never changed. */
+function normalizeForCheck(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F\u2033\u00AB\u00BB]/g, '"')
+    .replace(/[^\S\n]+/g, " ")
+    .trim();
+}
 
 /**
  * The one rule for whether a review counts as a pool review. Reads the review
- * text only (never hotel name, description or metadata) and never changes it.
- * A pool word is required but not enough: a sentence must describe the pool.
+ * text only (never hotel name, description, metadata or pool facts).
+ * - not_pool_specific: no pool word.
+ * - pool_specific: a sentence that mentions the pool describes it.
+ * - too_generic: the pool is only an item in a list of facilities.
+ * - uncertain: the pool is mentioned outside a list, but nothing concrete is said.
+ * Only pool_specific may get a sentiment or count toward the Pool Score.
  */
 export function classifyPoolSpecificity(reviewText: string | null | undefined): PoolSpecificity {
-  if (!isPoolSpecific(reviewText)) return "not_pool_specific";
-  return poolSentences(reviewText ?? "").some(describesPool) ? "pool_specific" : "too_generic";
+  const text = normalizeForCheck(reviewText ?? "");
+  if (!isPoolSpecific(text)) return "not_pool_specific";
+  const sentences = poolSentences(text);
+  if (sentences.some(describesPool)) return "pool_specific";
+  return sentences.length > 0 && sentences.every((x) => LIST_RE.test(x)) ? "too_generic" : "uncertain";
 }
 
 /** Deduplicate, drop owner copy, cap per stay, and count the sentiment mix. */
