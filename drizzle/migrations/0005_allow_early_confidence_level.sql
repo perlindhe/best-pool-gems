@@ -1,0 +1,2 @@
+ALTER TABLE public.pool_scores_evidence DROP CONSTRAINT pse_confidence_chk;
+ALTER TABLE public.pool_scores_evidence ADD CONSTRAINT pse_confidence_chk CHECK (confidence_level = ANY (ARRAY['low'::text, 'pending'::text, 'early'::text, 'limited'::text, 'medium'::text, 'high'::text]));

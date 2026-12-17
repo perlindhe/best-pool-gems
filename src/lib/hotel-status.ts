@@ -448,25 +448,26 @@ export function poolScoreValue(h: StatusHotel): number | null {
   return calculatePoolScore(h).score;
 }
 
-/** High, medium and preliminary scores share one numbered ranking. */
+/** High, medium, preliminary and early scores share one numbered ranking. */
 export function isMainRankingHotel(h: StatusHotel): boolean {
   const r = calculatePoolScore(h);
   return r.score != null && hasNumberedPlace(r.confidence);
 }
 
 /**
- * The one ranking order: Pool Score, then confidence (only on equal scores),
- * then relevant pool reviews, then name. Confidence never changes the score.
+ * The one ranking order: evidence level first (high, medium, preliminary,
+ * early), then Pool Score, then relevant pool reviews, then name. The level
+ * never changes the score.
  */
 export function compareRanked(a: StatusHotel & { name?: string | null }, b: StatusHotel & { name?: string | null }): number {
   const ra = calculatePoolScore(a);
   const rb = calculatePoolScore(b);
-  const sa = ra.score ?? -1;
-  const sb = rb.score ?? -1;
-  if (sb !== sa) return sb - sa;
   const ca = CONFIDENCE_ORDER[ra.confidence];
   const cb = CONFIDENCE_ORDER[rb.confidence];
   if (ca !== cb) return ca - cb;
+  const sa = ra.score ?? -1;
+  const sb = rb.score ?? -1;
+  if (sb !== sa) return sb - sa;
   if (rb.reviewCount !== ra.reviewCount) return rb.reviewCount - ra.reviewCount;
   return (a.name ?? "").localeCompare(b.name ?? "");
 }
@@ -479,6 +480,7 @@ export const CONFIDENCE_LABEL: Record<ConfidenceLevel, string> = {
   high: "High confidence",
   medium: "Medium confidence",
   limited: "Preliminary score",
+  early: "Early score",
   pending: "Not yet scored",
 };
 
@@ -577,9 +579,7 @@ export function primaryStatusLabel(h: StatusHotel, pools?: StatusPool[]): string
   if (status === "no_active_pool" || status === "conflicting_data") return STATUS_COPY[status].label;
   const r = calculatePoolScore(h);
   if (r.score == null) return "Not yet scored";
-  if (r.confidence === "high" && r.factorsUsed >= 5 && status === "fully_verified") return "Fully verified";
-  if (r.confidence === "high" || r.confidence === "medium") return "Pool facts verified";
-  return "Preliminary score";
+  return CONFIDENCE_LABEL[r.confidence];
 }
 
 /** Fact keys whose published values contradict each other — never shown. */
@@ -985,10 +985,11 @@ export function missingScoreFactors(h: StatusHotel): string[] {
   return POOL_SCORE_CRITERIA.filter((f) => !present[f.key]).map((f) => f.label);
 }
 
-export type QualityStatus = "High" | "Medium" | "Preliminary" | "Pending";
+export type QualityStatus = "High" | "Medium" | "Preliminary" | "Early" | "Pending";
 export function qualityStatus(h: StatusHotel): QualityStatus {
   const r = calculatePoolScore(h);
   if (r.score == null) return "Pending";
+  if (r.confidence === "early") return "Early";
   return r.confidence === "high" ? "High" : r.confidence === "medium" ? "Medium" : "Preliminary";
 }
 

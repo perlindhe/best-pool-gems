@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { formatVerifiedDate, publicReviewer } from "@/lib/reviewer";
+import { CONFIDENCE_LABEL } from "@/lib/hotel-status";
 import {
   FACTOR_LABELS,
   formatPoints,
@@ -24,6 +25,7 @@ const CONFIDENCE_COPY: Record<ConfidenceLevel, string> = {
   high: "High",
   medium: "Medium",
   limited: "Preliminary",
+  early: "Early",
   pending: "Pending",
 };
 
@@ -87,7 +89,7 @@ export function EvidenceScorePanel({
               </span>
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground" data-evidence-factors>
-              {confidence === "high" ? "High" : confidence === "medium" ? "Medium" : "Limited"} confidence · Based on {factorsUsed} of {factorsTotal} factors
+              {CONFIDENCE_LABEL[confidence]} · Based on {factorsUsed} of {factorsTotal} factors
             </p>
           </div>
         ) : (

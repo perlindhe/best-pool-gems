@@ -299,6 +299,9 @@ console.log("\n== Confidence and gating ==");
 {
   check("4 factors + 8 comments -> medium", calculateConfidence({ factorsUsed: 4, classifiedComments: 8 }), "medium");
   check("3 factors + 3 comments -> limited", calculateConfidence({ factorsUsed: 3, classifiedComments: 3 }), "limited");
+  check("3 factors + 2 comments -> early", calculateConfidence({ factorsUsed: 3, classifiedComments: 2 }), "early");
+  check("5 factors + 1 comment -> early", calculateConfidence({ factorsUsed: 5, classifiedComments: 1 }), "early");
+  check("3 factors + 0 comments -> pending", calculateConfidence({ factorsUsed: 3, classifiedComments: 0 }), "pending");
 
   const lowGate = {
     verificationStatus: "fully_verified",

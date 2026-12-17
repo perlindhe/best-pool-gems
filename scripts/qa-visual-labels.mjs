@@ -14,7 +14,9 @@ const h = (o = {}) => ({ ...base, ...o });
 
 check("limited → Preliminary score", primaryStatusLabel(h({ pool_review_count: 3, ps_heating_points: null, ps_recognition_points: 5 })) === "Preliminary score");
 check("pending → Not yet scored", primaryStatusLabel(h({ pool_score_approved: false })) === "Not yet scored");
-check("medium → Pool facts verified", primaryStatusLabel(h({ ps_pool_size_points: 10 })) === "Pool facts verified");
+check("medium → Medium confidence", primaryStatusLabel(h({ ps_pool_size_points: 10 })) === "Medium confidence");
+check("1–2 reviews → Early score", primaryStatusLabel(h({ pool_review_count: 2 })) === "Early score" && CONFIDENCE_LABEL.early === "Early score");
+check("card and profile label agree", ["high","medium","limited","early"].length === 4 && primaryStatusLabel(h({ pool_review_count: 1 })) === CONFIDENCE_LABEL.early);
 check("limited never Fully verified", primaryStatusLabel(h({ pool_review_count: 3 })) !== "Fully verified");
 check("public limited label renamed", CONFIDENCE_LABEL.limited === "Preliminary score");
 check("heated + not heated → conflict", conflictingFactKeys(h({ heated_state: "not_heated", heated_pool: true })).has("heated"));

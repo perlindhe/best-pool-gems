@@ -66,7 +66,7 @@ const long = "First sentence about the pool deck and loungers. " + "x".repeat(20
 check("card summary trims to whole sentences under 180", cardPoolSummary({ why_included: long }) === "First sentence about the pool deck and loungers." && poolSummaryIssues("First sentence about the pool deck and loungers.").length === 0);
 
 // Ranking rules (more hotels in the ranking)
-check("R1 3 factors + 1 relevant review -> preliminary score", calculatePoolScore(hotel({ pool_review_count: 1 })).confidence === "limited" && calculatePoolScore(hotel({ pool_review_count: 1 })).score != null);
+check("R1 3 factors + 1 relevant review -> early score", calculatePoolScore(hotel({ pool_review_count: 1 })).confidence === "early" && calculatePoolScore(hotel({ pool_review_count: 1 })).score != null);
 check("R2 3 factors + 0 relevant reviews -> pending", calculatePoolScore(hotel({ pool_review_count: 0 })).status === "pending");
 const med = hotel({ name: "B", pool_review_count: 8, ps_pool_size_points: 10 });
 const pre = hotel({ name: "A", pool_review_count: 1 });
@@ -74,11 +74,19 @@ check("R3 high, medium and preliminary all in numbered ranking", isMainRankingHo
 check("R4 pending gets no numbered place", !isMainRankingHotel(hotel({ pool_review_count: 0 })));
 const hiPre = hotel({ name: "Z", pool_review_count: 1, ps_heating_points: 15, ps_sentiment_points: 40 });
 const loMed = hotel({ name: "Y", pool_review_count: 8, ps_pool_size_points: 2, ps_sentiment_points: 10 });
-check("R5 sorted by Pool Score first, even over higher confidence", [loMed, hiPre].sort(compareRanked)[0] === hiPre);
+check("R5 evidence level first: lower-scored medium ranks above higher-scored early", calculatePoolScore(hiPre).score > calculatePoolScore(loMed).score && [hiPre, loMed].sort(compareRanked)[0] === loMed);
+const lvl = (n) => calculatePoolScore(hotel({ pool_review_count: n })).confidence;
+check("E1 1 and 2 pool reviews -> early", lvl(1) === "early" && lvl(2) === "early");
+check("E2 3 pool reviews -> preliminary", lvl(3) === "limited" && lvl(7) === "limited");
+const hiEarly = hotel({ name: "A", pool_review_count: 2, ps_heating_points: 15, ps_sentiment_points: 40 });
+const loPrelim = hotel({ name: "Z", pool_review_count: 3, ps_sentiment_points: 5 });
+check("E3 early never ranks above preliminary, whatever the score", calculatePoolScore(hiEarly).score > calculatePoolScore(loPrelim).score && [hiEarly, loPrelim].sort(compareRanked)[0] === loPrelim);
+check("E4 early keeps its score and a numbered place", calculatePoolScore(hiEarly).score != null && isMainRankingHotel(hiEarly) && !isPreliminaryHotel(hiEarly));
+check("E5 same level: higher Pool Score first", [loPrelim, hotel({ name: "B", pool_review_count: 3, ps_sentiment_points: 40 })].sort(compareRanked)[0].name === "B");
 const tieMed = { ...pre, name: "Z", pool_review_count: 8 };
 const scoreOf = (x) => calculatePoolScore(x).score;
-check("R6 equal score: confidence breaks the tie, never changes the score", scoreOf(tieMed) === scoreOf(pre) && [pre, tieMed].sort(compareRanked)[0] === tieMed);
+check("R6 the level never changes the score", scoreOf(tieMed) === scoreOf(pre) && [pre, tieMed].sort(compareRanked)[0] === tieMed);
 const pre5 = { ...pre, name: "Z", pool_review_count: 5 };
-check("R7 equal score and confidence: more reviews first, then name", [pre, pre5].sort(compareRanked)[0] === pre5 && [{ ...pre, name: "B" }, pre].sort(compareRanked)[0] === pre);
+check("R7 equal score and level: more reviews first, then name", [{ ...pre, pool_review_count: 3 }, pre5].sort(compareRanked)[0] === pre5 && [{ ...pre, name: "B" }, pre].sort(compareRanked)[0] === pre);
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

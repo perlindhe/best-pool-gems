@@ -7,7 +7,7 @@ export type PoolQualityRow = {
   name: string;
   destination: string;
   score: number | null;
-  status: "High" | "Medium" | "Preliminary" | "Pending";
+  status: "High" | "Medium" | "Preliminary" | "Early" | "Pending";
   reviewCount: number;
   factorsUsed: number;
   missing: string[];

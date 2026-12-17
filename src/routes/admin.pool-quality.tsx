@@ -20,7 +20,7 @@ type Filter = "all" | "pending" | "preliminary" | "reviews" | "factors" | "hero"
 const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: "all", label: "All published hotels" },
   { key: "pending", label: "Not yet scored" },
-  { key: "preliminary", label: "Preliminary scores" },
+  { key: "preliminary", label: "Early / preliminary scores" },
   { key: "reviews", label: "Needs more pool reviews" },
   { key: "factors", label: "Missing scoring factors" },
   { key: "hero", label: "Missing hero image" },
@@ -35,7 +35,7 @@ const SORTS: Array<{ key: Sort; label: string }> = [
   { key: "factors", label: "Factors" },
   { key: "status", label: "Status" },
 ];
-const STATUS_ORDER = { Pending: 0, Preliminary: 1, Medium: 2, High: 3 } as const;
+const STATUS_ORDER = { Pending: 0, Early: 1, Preliminary: 2, Medium: 3, High: 4 } as const;
 const MEDIUM_REVIEWS = 8;
 
 type Row = PoolQualityRow & { heroOk: boolean | null; next: string };
@@ -90,7 +90,7 @@ function PoolQualityPage() {
   const counts = {
     published: rows.length,
     pending: rows.filter((r) => r.status === "Pending").length,
-    preliminary: rows.filter((r) => r.status === "Preliminary").length,
+    preliminary: rows.filter((r) => r.status === "Preliminary" || r.status === "Early").length,
     ready: rows.filter((r) => r.status === "High" || r.status === "Medium").length,
     reviews: rows.filter((r) => r.reviewCount < MEDIUM_REVIEWS).length,
     hero: rows.filter((r) => r.heroOk === false).length,
@@ -99,7 +99,7 @@ function PoolQualityPage() {
   const visible = useMemo(() => {
     let list = rows.filter((r) => {
       if (filter === "pending") return r.status === "Pending";
-      if (filter === "preliminary") return r.status === "Preliminary";
+      if (filter === "preliminary") return r.status === "Preliminary" || r.status === "Early";
       if (filter === "reviews") return r.reviewCount < MEDIUM_REVIEWS;
       if (filter === "factors") return r.missing.length > 0;
       if (filter === "hero") return r.heroOk === false;
@@ -142,7 +142,7 @@ function PoolQualityPage() {
               {[
                 ["Published profiles", counts.published],
                 ["Pending scores", counts.pending],
-                ["Preliminary scores", counts.preliminary],
+                ["Early / preliminary scores", counts.preliminary],
                 ["Ready for main ranking", counts.ready],
                 ["Needs more pool reviews", counts.reviews],
                 ["Missing hero images", counts.hero],
@@ -180,7 +180,7 @@ function PoolQualityPage() {
                       <td className="px-3 py-3 font-medium">{r.name}</td>
                       <td className="px-3 py-3 text-muted-foreground">{r.destination || <Tag tone="grey">Unknown</Tag>}</td>
                       <td className="px-3 py-3">{r.score != null ? `${r.score.toFixed(1)}/10` : "Pending"}</td>
-                      <td className="px-3 py-3"><Tag tone={r.status === "Pending" ? "red" : r.status === "Preliminary" ? "yellow" : "green"}>{r.status}</Tag></td>
+                      <td className="px-3 py-3"><Tag tone={r.status === "Pending" ? "red" : r.status === "Preliminary" || r.status === "Early" ? "yellow" : "green"}>{r.status}</Tag></td>
                       <td className="px-3 py-3">{r.reviewCount}</td>
                       <td className="px-3 py-3">{r.factorsUsed}/5</td>
                       <td className="px-3 py-3 text-xs text-muted-foreground">{r.missing.length ? r.missing.join(", ") : "—"}</td>

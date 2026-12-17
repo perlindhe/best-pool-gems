@@ -174,12 +174,12 @@ export type HotelFilters = {
   saltwater?: boolean;
   verifiedOnly?: boolean;
   poolSize?: string;
-  confidence?: "high" | "medium" | "limited";
+  confidence?: "high" | "medium" | "limited" | "early";
   limit?: number;
   offset?: number;
 };
 
-/** Ranked hotels (high/medium/preliminary) first, in the one ranking order. */
+/** Ranked hotels (high/medium/preliminary/early) first, in the one ranking order. */
 function sortHotels(rows: CanonicalHotel[]) {
   return rows.sort((a, b) => {
     const t = (isMainRankingHotel(a) ? 0 : 1) - (isMainRankingHotel(b) ? 0 : 1);

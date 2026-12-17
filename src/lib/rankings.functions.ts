@@ -101,7 +101,7 @@ export const rankingFiltersSchema = z.object({
   saltwater: z.boolean().optional(),
   verifiedOnly: z.boolean().optional(),
   poolSize: z.string().max(40).optional(),
-  confidence: z.enum(["high", "medium", "limited"]).optional(),
+  confidence: z.enum(["high", "medium", "limited", "early"]).optional(),
   limit: z.number().min(1).max(100).optional(),
   offset: z.number().min(0).optional(),
 });

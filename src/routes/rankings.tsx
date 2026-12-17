@@ -28,8 +28,9 @@ const CONFIDENCE_FILTERS = [
   { key: "high", label: "High confidence" },
   { key: "medium", label: "Medium confidence" },
   { key: "limited", label: "Preliminary scores" },
+  { key: "early", label: "Early scores" },
 ] as const;
-type ConfidenceFilter = "high" | "medium" | "limited";
+type ConfidenceFilter = "high" | "medium" | "limited" | "early";
 
 type Search = {
   city?: string;
@@ -55,7 +56,7 @@ export const Route = createFileRoute("/rankings")({
     )
       out.poolSize = search.poolSize as Search["poolSize"];
     const conf = search["confidence"];
-    if (conf === "high" || conf === "medium" || conf === "limited") out.confidence = conf;
+    if (conf === "high" || conf === "medium" || conf === "limited" || conf === "early") out.confidence = conf;
     const page = Number(search.page);
     if (Number.isFinite(page) && page > 1) out.page = Math.min(Math.floor(page), 200);
     for (const t of TOGGLES) {
@@ -176,9 +177,8 @@ function RankingsPage() {
           Hotel pool <span className="text-primary">rankings</span>
         </h1>
         <p className="mt-6 max-w-2xl text-lg text-foreground/85">
-          Hotels are ranked by Pool Score. Confidence labels show how much verified evidence
-          supports each score, and preliminary scores may change as more pool-specific feedback
-          is added.
+          Hotels are grouped by evidence level, then ranked by Pool Score. Early and preliminary
+          scores may change as more pool-specific feedback is added.
         </p>
         <p className="mt-4 max-w-2xl text-sm text-muted-foreground">
           The separate Hotel Rating summarizes broader Google and Tripadvisor ratings and does not

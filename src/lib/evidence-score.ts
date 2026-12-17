@@ -35,8 +35,8 @@ export function isEvidenceTestHotel(slug?: string | null): boolean {
 import { POOL_SCORE_VERSION, POOL_SCORE_CRITERIA } from "@/lib/pool-score-config";
 export const SCORE_VERSION = POOL_SCORE_VERSION;
 
-/** pending = no score; limited = preliminary score; medium/high = ranked. */
-export type ConfidenceLevel = "pending" | "limited" | "medium" | "high";
+/** pending = no score; early = 1–2 pool reviews; limited = preliminary (3+); medium/high = ranked. */
+export type ConfidenceLevel = "pending" | "early" | "limited" | "medium" | "high";
 
 export type EvidenceVerificationStatus =
   | "research_pending"
@@ -94,6 +94,8 @@ export type PoolComment = {
 
 /** A numeric Pool Score needs at least one relevant pool-specific review. */
 export const MIN_RELEVANT_COMMENTS = 1;
+/** Fewer pool-specific reviews than this is an Early score, not Preliminary. */
+export const MIN_PRELIMINARY_COMMENTS = 3;
 const MAX_PER_STAY = 3;
 
 export function normalizeCommentText(text: string): string {
@@ -606,7 +608,8 @@ export const MIN_SCORE_FACTORS = 3;
 
 /**
  * Confidence from two counts only, checked in order:
- * high = 5/5 factors + 15 comments, medium = 4/5 + 8, limited (preliminary) = 3/5 + 1.
+ * high = 5/5 factors + 15 comments, medium = 4/5 + 8, limited (preliminary) = 3/5 + 3,
+ * early = 3/5 + 1–2.
  */
 export function calculateConfidence(input: {
   factorsUsed: number;
@@ -618,7 +621,8 @@ export function calculateConfidence(input: {
   const c = input.classifiedComments;
   if (f >= 5 && c >= 15) return "high";
   if (f >= 4 && c >= 8) return "medium";
-  if (f >= MIN_SCORE_FACTORS && c >= MIN_RELEVANT_COMMENTS) return "limited";
+  if (f >= MIN_SCORE_FACTORS && c >= MIN_PRELIMINARY_COMMENTS) return "limited";
+  if (f >= MIN_SCORE_FACTORS && c >= MIN_RELEVANT_COMMENTS) return "early";
   return "pending";
 }
 
@@ -627,13 +631,13 @@ export function isRankedConfidence(c: string | null | undefined): boolean {
   return c === "high" || c === "medium";
 }
 
-/** High, medium and preliminary (limited) scores all get a numbered ranking place. */
+/** High, medium, preliminary (limited) and early scores all get a numbered ranking place. */
 export function hasNumberedPlace(c: string | null | undefined): boolean {
-  return c === "high" || c === "medium" || c === "limited";
+  return c === "high" || c === "medium" || c === "limited" || c === "early";
 }
 
-/** Tie-break order when Pool Scores are equal: high, medium, preliminary, pending. */
-export const CONFIDENCE_ORDER: Record<ConfidenceLevel, number> = { high: 0, medium: 1, limited: 2, pending: 3 };
+/** Evidence level order, applied before Pool Score: high, medium, preliminary, early, pending. */
+export const CONFIDENCE_ORDER: Record<ConfidenceLevel, number> = { high: 0, medium: 1, limited: 2, early: 3, pending: 4 };
 
 /* ------------------------------------------------------------------ */
 /* Total                                                               */

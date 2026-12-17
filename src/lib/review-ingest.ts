@@ -116,11 +116,11 @@ export type IngestCandidate = StatusHotel & {
   last_checked_at?: string | null;
 };
 
-/** Priority group: 0 pending, 1 preliminary, 2 near Medium, 3 the rest. */
+/** Priority group: 0 pending, 1 early/preliminary, 2 near Medium, 3 the rest. */
 export function ingestPriority(h: StatusHotel): number {
   const r = calculatePoolScore(h);
   if (r.score == null) return 0;
-  if (r.confidence === "limited") {
+  if (r.confidence === "limited" || r.confidence === "early") {
     const nearMedium = r.factorsUsed >= 4 && r.reviewCount >= 4;
     return nearMedium ? 2 : 1;
   }

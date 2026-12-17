@@ -123,13 +123,15 @@ function AboutPage() {
               confirmed shared pool. Otherwise the hotel shows “Not yet scored”.
             </li>
             <li>
-              <strong className="text-foreground">Confidence:</strong> High = 5 of 5 factors and 15+
-              pool comments. Medium = 4+ factors and 8+ comments. Preliminary = 3+ factors and 1+
-              comment.
+              <strong className="text-foreground">Evidence levels:</strong> High confidence = 5 of 5
+              factors and 15+ pool-specific reviews. Medium confidence = 4+ factors and 8+ reviews.
+              Preliminary score = 3+ factors and 3+ reviews. Early score = 3+ factors and 1–2
+              reviews.
             </li>
             <li>
-              <strong className="text-foreground">Ranking:</strong> High, Medium and Preliminary
-              hotels share one numbered ranking, ordered by Pool Score. Confidence only breaks ties.
+              <strong className="text-foreground">Ranking:</strong> Hotels are grouped by evidence
+              level before being ordered by Pool Score. This prevents hotels with very limited guest
+              feedback from ranking above hotels supported by stronger evidence.
             </li>
           </ul>
 
