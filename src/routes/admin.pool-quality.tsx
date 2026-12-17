@@ -19,7 +19,7 @@ export const Route = createFileRoute("/admin/pool-quality")({
 type Filter = "all" | "pending" | "preliminary" | "reviews" | "factors" | "hero" | "ready";
 const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: "all", label: "All published hotels" },
-  { key: "pending", label: "Score pending" },
+  { key: "pending", label: "Not yet scored" },
   { key: "preliminary", label: "Preliminary scores" },
   { key: "reviews", label: "Needs more pool reviews" },
   { key: "factors", label: "Missing scoring factors" },

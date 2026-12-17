@@ -92,7 +92,7 @@ export function EvidenceScorePanel({
           </div>
         ) : (
           <p className="max-w-[16rem] text-right text-xs text-muted-foreground" data-evidence-pending>
-            <span className="block font-medium text-foreground">Pool Score pending</span>
+            <span className="block font-medium text-foreground">Not yet scored</span>
             More pool-specific guest feedback is needed.
           </p>
         )}

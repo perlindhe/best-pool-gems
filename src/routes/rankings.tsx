@@ -366,7 +366,7 @@ function RankingsPage() {
                   </Link>
                   <p className="mt-1 text-sm text-muted-foreground">{[h.neighborhood, h.city].filter(Boolean).join(", ")}</p>
                   {facts.length > 0 && <p className="mt-2 text-sm text-foreground/85">{facts.join(" · ")}</p>}
-                  <p className="mt-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">Pool Score pending</p>
+                  <p className="mt-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">Not yet scored</p>
                   <Link to="/hotels/$slug" params={{ slug: h.slug }} className="mt-3 inline-block text-sm text-primary underline-offset-4 hover:underline">
                     View hotel profile
                   </Link>

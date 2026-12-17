@@ -120,7 +120,7 @@ function AboutPage() {
             <li>
               <strong className="text-foreground">Minimum for a score:</strong> at least 3 of 5
               factors, including guest comments, at least 1 pool-specific comment and at least one
-              confirmed shared pool. Otherwise the hotel shows “Pool Score pending”.
+              confirmed shared pool. Otherwise the hotel shows “Not yet scored”.
             </li>
             <li>
               <strong className="text-foreground">Confidence:</strong> High = 5 of 5 factors and 15+

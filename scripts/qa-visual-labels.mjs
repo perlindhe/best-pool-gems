@@ -13,7 +13,7 @@ const base = {
 const h = (o = {}) => ({ ...base, ...o });
 
 check("limited → Preliminary score", primaryStatusLabel(h({ pool_review_count: 3, ps_heating_points: null, ps_recognition_points: 5 })) === "Preliminary score");
-check("pending → Score pending", primaryStatusLabel(h({ pool_score_approved: false })) === "Score pending");
+check("pending → Not yet scored", primaryStatusLabel(h({ pool_score_approved: false })) === "Not yet scored");
 check("medium → Pool facts verified", primaryStatusLabel(h({ ps_pool_size_points: 10 })) === "Pool facts verified");
 check("limited never Fully verified", primaryStatusLabel(h({ pool_review_count: 3 })) !== "Fully verified");
 check("public limited label renamed", CONFIDENCE_LABEL.limited === "Preliminary score");
@@ -38,7 +38,7 @@ check("comment without pool terms excluded", !isPoolSpecific("Great service and 
 const sc = summarizeComments([cm("The pool was lovely", "positive", 1), cm("Wonderful staff, great rooms", "positive", 2), cm("Rooftop pool too busy", "negative", 3)]);
 check("excluded comment affects neither count nor sentiment", sc.relevant === 2 && sc.positive === 1 && sc.negative === 1);
 check("Bvlgari-style review without pool terms excluded", !isPoolSpecific("Our stay at Bvlgari Hotel London was truly exceptional — the service was flawless."));
-check("zero relevant comments → Pool Score pending", primaryStatusLabel(h({ pool_review_count: 0 })) === "Score pending");
+check("zero relevant comments → Not yet scored", primaryStatusLabel(h({ pool_review_count: 0 })) === "Not yet scored");
 check("quality: <3 relevant reviews → Add pool-specific reviews", poolQualityNextAction(h({ pool_review_count: 2 }), true) === "Add pool-specific reviews");
 check("quality: broken hero → Fix hero image", poolQualityNextAction(h({ pool_review_count: 12 }), false) === "Fix hero image");
 check("quality: 3–7 reviews → reach Medium", poolQualityNextAction(h({ pool_review_count: 5 }), true) === "Add reviews to reach Medium confidence");

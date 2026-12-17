@@ -479,7 +479,7 @@ export const CONFIDENCE_LABEL: Record<ConfidenceLevel, string> = {
   high: "High confidence",
   medium: "Medium confidence",
   limited: "Preliminary score",
-  pending: "Pool Score pending",
+  pending: "Not yet scored",
 };
 
 /** "Based on 4 of 5 factors and 12 pool-specific reviews". */
@@ -487,7 +487,7 @@ export function scoreBasisSentence(r: PoolScoreResult): string {
   return `Based on ${r.factorsUsed} of 5 factors and ${plural(r.reviewCount, "pool-specific review")}`;
 }
 
-export const SCORE_PENDING_TITLE = "Pool Score pending";
+export const SCORE_PENDING_TITLE = "Not yet scored";
 export const SCORE_PENDING_SENTENCE = "More pool-specific guest feedback is needed.";
 
 /* ------------------------------------------------------------------ */
@@ -576,7 +576,7 @@ export function primaryStatusLabel(h: StatusHotel, pools?: StatusPool[]): string
   const status = calculateVerificationStatus(h, pools);
   if (status === "no_active_pool" || status === "conflicting_data") return STATUS_COPY[status].label;
   const r = calculatePoolScore(h);
-  if (r.score == null) return "Score pending";
+  if (r.score == null) return "Not yet scored";
   if (r.confidence === "high" && r.factorsUsed >= 5 && status === "fully_verified") return "Fully verified";
   if (r.confidence === "high" || r.confidence === "medium") return "Pool facts verified";
   return "Preliminary score";
@@ -781,7 +781,7 @@ export const STATUS_COPY: Record<HotelStatus, { label: string; sentence: string 
   },
 };
 
-export const SCORE_PENDING_LABEL = "Pool Score pending";
+export const SCORE_PENDING_LABEL = "Not yet scored";
 
 /** The summary heating state (from the pool records) mapped to the one status. */
 export function heatingStatusFromState(state?: string | null): HeatingStatus {

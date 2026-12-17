@@ -728,8 +728,8 @@ export function calculateTotal(
   };
 }
 
-export const SCORE_PENDING_DATA = "Pool Score pending — more verified data required";
-export const SCORE_PENDING_CONFIDENCE = "Pool Score pending — confidence too low";
+export const SCORE_PENDING_DATA = "Not yet scored — more verified data required";
+export const SCORE_PENDING_CONFIDENCE = "Not yet scored — confidence too low";
 
 /** Public-facing number formatting: never raw floats, never more than one decimal. */
 export function formatPoints(value: number | null): string | null {
