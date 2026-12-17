@@ -7,7 +7,7 @@
  */
 import { streamChatCompletion, PaymentRequiredError, PermissionDeniedError } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { commentHash, normalizeCommentText } from "@/lib/evidence-score";
+import { classifyPoolSpecificity, commentHash, normalizeCommentText } from "@/lib/evidence-score";
 import {
   dedupe,
   decideVerdict,
@@ -259,6 +259,7 @@ function baseRow(
     sentiment: c.sentiment,
     excluded_reason: c.excluded,
     classification_confidence: c.confidence,
+    pool_specificity: classifyPoolSpecificity(r.text),
   };
 }
 

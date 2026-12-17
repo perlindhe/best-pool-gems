@@ -672,6 +672,7 @@ export type Database = {
           is_duplicate_of: string | null
           is_owner_content: boolean
           normalized_text: string
+          pool_specificity: string | null
           published_at: string | null
           raw_text: string
           relevance: string
@@ -698,6 +699,7 @@ export type Database = {
           is_duplicate_of?: string | null
           is_owner_content?: boolean
           normalized_text: string
+          pool_specificity?: string | null
           published_at?: string | null
           raw_text: string
           relevance?: string
@@ -723,6 +725,7 @@ export type Database = {
           is_duplicate_of?: string | null
           is_owner_content?: boolean
           normalized_text?: string
+          pool_specificity?: string | null
           published_at?: string | null
           raw_text?: string
           relevance?: string

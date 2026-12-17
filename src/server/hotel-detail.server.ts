@@ -1,4 +1,4 @@
-import { isPoolSpecific } from "@/lib/evidence-score";
+import { classifyPoolSpecificity, poolSentences } from "@/lib/evidence-score";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import type { EvidenceScoreView as EvidenceScoreRecord } from "@/components/EvidenceScorePanel";
@@ -199,7 +199,7 @@ type CommentRow = {
 export function relevantSentiment(c: CommentRow & { raw_text?: unknown }): PoolQuote["sentiment"] | null {
   const rel = (c.editor_relevance ?? c.relevance) as string | null;
   const s = (c.editor_sentiment ?? c.sentiment) as string | null;
-  if (!isPoolSpecific(c.raw_text as string | null)) return null;
+  if (classifyPoolSpecificity(c.raw_text as string | null) !== "pool_specific") return null;
   if (rel !== "pool" || c.is_duplicate_of || c.excluded_reason || c.is_owner_content === true) return null;
   if (s === "positive") return "positive";
   if (s === "mixed") return "mixed";
@@ -207,8 +207,10 @@ export function relevantSentiment(c: CommentRow & { raw_text?: unknown }): PoolQ
   return null;
 }
 
+/** Display excerpt: the sentences about the pool, not the opening of the review. The stored text is untouched. */
 function excerpt(text: string, max = 420): string {
-  const t = text.replace(/\s+/g, " ").trim();
+  const pool = poolSentences(text).join(" ");
+  const t = (pool || text).replace(/\s+/g, " ").trim();
   if (t.length <= max) return t;
   const cut = t.slice(0, max);
   const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
