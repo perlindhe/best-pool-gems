@@ -3,29 +3,15 @@ import heroImg from "@/assets/hero-pool.jpg";
 import { cities, guides } from "@/data/hotels";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { listRankedHotels, listRankingFacets } from "@/lib/rankings.functions";
+import { getHomeRankings } from "@/lib/rankings.functions";
+import { DISCOVERY_FILTERS } from "@/lib/ranking-data";
 import { HotelPoolCard } from "@/components/HotelPoolCard";
 import { getHotelDisplayWarnings } from "@/lib/hotel-status";
 
-const DISCOVERY_FILTERS = [
-  { label: "Heated pools", search: { heated: true } },
-  { label: "Rooftop pools", search: { rooftop: true } },
-  { label: "Infinity pools", search: { infinity: true } },
-  { label: "Indoor pools", search: { indoor: true } },
-  { label: "Family-friendly", search: { familyFriendly: true } },
-] as const;
-
 export const Route = createFileRoute("/")({
-  loader: async () => {
-    const [top, facets, ...filterTotals] = await Promise.all([
-      listRankedHotels({ data: { limit: 6, verifiedOnly: true } }),
-      listRankingFacets(),
-      ...DISCOVERY_FILTERS.map((f) => listRankedHotels({ data: { ...f.search, limit: 1 } })),
-    ]);
-    // Only filters that return at least one visible hotel are offered.
-    const filters = DISCOVERY_FILTERS.filter((_f, i) => (filterTotals[i]?.total ?? 0) > 0).map((f) => f.label);
-    return { top: top.hotels, total: top.total, cities: facets.cities.slice(0, 8), filters };
-  },
+  staleTime: 60_000,
+  preloadStaleTime: 60_000,
+  loader: () => getHomeRankings(),
   errorComponent: ({ error }) => (
     <div className="min-h-screen bg-background">
       <SiteHeader />
@@ -61,7 +47,7 @@ export const Route = createFileRoute("/")({
     ],
     links: [
       { rel: "canonical", href: "https://bestpoolhotels.com/" },
-      { rel: "preload", as: "image", href: heroImg, fetchpriority: "high" } as unknown as Record<string, string>,
+      { rel: "preload", as: "image", href: heroImg, fetchPriority: "high" } as unknown as Record<string, string>,
     ],
   }),
   component: Home,

@@ -139,3 +139,27 @@ export const listPendingScoreHotels = createServerFn({ method: "GET" })
     const hotels = await list(data.city ? { city: data.city } : {});
     return { hotels: hotels as unknown as RankedHotel[] };
   });
+
+/** One canonical read supplies every homepage section. */
+export const getHomeRankings = createServerFn({ method: "GET" })
+  .handler(async () => {
+    const { listCanonicalHotels } = await import("@/server/canonical-hotels.server");
+    const { homeRankingData } = await import("@/lib/ranking-data");
+    const { hotels } = await listCanonicalHotels();
+    const result = homeRankingData(hotels);
+    return { ...result, top: result.top as unknown as RankedHotel[] };
+  });
+
+/** Facets and the numbered page reuse the same canonical, filtered list. */
+export const getRankingPage = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => rankingFiltersSchema.parse(input ?? {}))
+  .handler(async ({ data }) => {
+    const { listCanonicalHotels, listPendingScoreHotels } = await import("@/server/canonical-hotels.server");
+    const { rankingPageData } = await import("@/lib/ranking-data");
+    const { city, limit, offset, ...filters } = data;
+    const [ranked, pending] = await Promise.all([
+      listCanonicalHotels(filters),
+      listPendingScoreHotels(city ? { city } : {}),
+    ]);
+    return { ...rankingPageData(ranked.hotels, data), pending };
+  });

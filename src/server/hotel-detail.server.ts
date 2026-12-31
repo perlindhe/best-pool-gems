@@ -30,13 +30,45 @@ export async function getHotelDetail(slug: string) {
   if (error) throw new Error(error.message);
   if (!hotel) return null;
 
-  const { data: editorial } = await supabaseAdmin
+  // Independent reads belong to this request and run together (five outbound calls).
+  const editorialRequest = supabaseAdmin
     .from("hotels")
     .select(
       "last_verified_date, fact_verification, sources, why_included, why_not_higher, editorial_status, verified_by, verification_notes, primary_source_url, secondary_source_url, pool_opening_hours, day_pass_available, guest_only, children_allowed, season",
     )
     .eq("id", hotel.id as string)
     .maybeSingle();
+  const photoRowsRequest = supabaseAdmin
+    .from("hotel_photos")
+    .select("url, width, height, attribution, source, alt_text, image_owner")
+    // Only imagery with documented publishing rights may appear publicly.
+    .eq("permission_status", "official_source")
+    .eq("hotel_id", hotel.id as string)
+    .order("position", { ascending: true });
+  const commentRowsRequest = supabaseAdmin
+    .from("pool_comments")
+    .select("raw_text, author, source, source_url, sentiment, editor_sentiment, relevance, editor_relevance, is_duplicate_of, excluded_reason, is_owner_content, published_at")
+    .eq("hotel_id", hotel.id as string)
+    .order("published_at", { ascending: false, nullsFirst: false });
+  const poolRowsRequest = supabaseAdmin
+    .from("hotel_pools")
+    .select(
+      "id, pool_name, pool_category, shared_or_private, indoor, outdoor, rooftop, infinity_edge, heated, heating_status, heating_state, season_state, existence_state, heated_months, year_round, seasonal_dates, length_metres, approximate_size, saltwater, adults_only, children_allowed, day_pass, guest_access, opening_hours, view, fact_status, last_verified, source_urls, evidence",
+    )
+    .eq("hotel_id", hotel.id as string)
+    .order("position", { ascending: true });
+  const evidenceRowRequest = supabaseAdmin
+    .from("pool_scores_evidence")
+    .select(
+      "guest_sentiment_points, heating_points, pool_count_points, pool_size_points, external_recognition_points, total_points, score_out_of_ten, confidence_level, score_version, approved_by, approved_at",
+    )
+    .eq("hotel_id", hotel.id as string)
+    .maybeSingle();
+
+  const [editorialResult, photoResult, commentResult, poolResult, evidenceResult] = await Promise.all([
+    editorialRequest, photoRowsRequest, commentRowsRequest, poolRowsRequest, evidenceRowRequest,
+  ]);
+  const { data: editorial } = editorialResult;
 
   const rawSources = (editorial?.sources ?? null) as unknown;
   let editorial_sources: HotelSource[] = [];
@@ -76,13 +108,7 @@ export async function getHotelDetail(slug: string) {
     season: (editorial?.season as string | null) ?? null,
   };
 
-  const { data: photoRows } = await supabaseAdmin
-    .from("hotel_photos")
-    .select("url, width, height, attribution, source, alt_text, image_owner")
-    // Only imagery with documented publishing rights may appear publicly.
-    .eq("permission_status", "official_source")
-    .eq("hotel_id", hotel.id as string)
-    .order("position", { ascending: true });
+  const { data: photoRows } = photoResult;
 
   const photos: HotelPhoto[] = (photoRows ?? []).map((p) => ({
     url: p.url as string,
@@ -96,11 +122,7 @@ export async function getHotelDetail(slug: string) {
 
   // Only classified, pool-specific comments (positive, mixed, critical) are shown —
   // the same set the Pool Score counts. Neutral, generic, duplicate or excluded never.
-  const { data: commentRows } = await supabaseAdmin
-    .from("pool_comments")
-    .select("raw_text, author, source, source_url, sentiment, editor_sentiment, relevance, editor_relevance, is_duplicate_of, excluded_reason, is_owner_content, published_at")
-    .eq("hotel_id", hotel.id as string)
-    .order("published_at", { ascending: false, nullsFirst: false });
+  const { data: commentRows } = commentResult;
 
   const quotes: PoolQuote[] = (commentRows ?? []).flatMap((c) => {
     const sentiment = relevantSentiment(c);
@@ -114,24 +136,12 @@ export async function getHotelDetail(slug: string) {
     }];
   });
 
-  const { data: poolRows } = await supabaseAdmin
-    .from("hotel_pools")
-    .select(
-      "id, pool_name, pool_category, shared_or_private, indoor, outdoor, rooftop, infinity_edge, heated, heating_status, heating_state, season_state, existence_state, heated_months, year_round, seasonal_dates, length_metres, approximate_size, saltwater, adults_only, children_allowed, day_pass, guest_access, opening_hours, view, fact_status, last_verified, source_urls, evidence",
-    )
-    .eq("hotel_id", hotel.id as string)
-    .order("position", { ascending: true });
+  const { data: poolRows } = poolResult;
 
   const pools = (poolRows ?? []) as unknown as PoolRecord[];
 
   // Evidence-based Pool Score (evidence-v1) — only the test group has records.
-  const { data: evidenceRow } = await supabaseAdmin
-    .from("pool_scores_evidence")
-    .select(
-      "guest_sentiment_points, heating_points, pool_count_points, pool_size_points, external_recognition_points, total_points, score_out_of_ten, confidence_level, score_version, approved_by, approved_at",
-    )
-    .eq("hotel_id", hotel.id as string)
-    .maybeSingle();
+  const { data: evidenceRow } = evidenceResult;
 
   return {
     hotel: hotelWithEditorial,

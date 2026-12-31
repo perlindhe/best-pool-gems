@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getApprovedEvidenceSlugs, passesEvidenceGate } from "@/server/evidence-gate.server";
+import { passesEvidenceGate } from "@/server/evidence-gate.server";
 import { validateHotelForPublication, canDisplayHotel, isMainRankingHotel, compareRanked, calculatePoolScore, type StatusHotel } from "@/lib/hotel-status";
 
 /**
@@ -219,7 +219,7 @@ export async function attachHeroPhotos<T extends { id: string; cover_image_url: 
 
 /** List canonical hotels with SQL-side filtering + pagination. */
 export async function listCanonicalHotels(filters: HotelFilters = {}) {
-  let q = supabaseAdmin.from("public_hotels_view").select(CANONICAL_SELECT, { count: "exact" });
+  let q = supabaseAdmin.from("public_hotels_view").select(CANONICAL_SELECT);
 
   // A pool ranking only contains hotels the central validator allows to rank:
   // confirmed active pool, fully verified, and an editorially approved score.
@@ -262,7 +262,8 @@ export async function listCanonicalHotels(filters: HotelFilters = {}) {
 
   const all = (data ?? []) as unknown as CanonicalHotel[];
   // Evidence-based Pool Score test group: no approved score, no ranking place.
-  const approved = await getApprovedEvidenceSlugs();
+  // passesEvidenceGate currently checks only a non-empty slug; no score-table read is needed.
+  const approved = new Set<string>();
   const rows = all.filter((r) => passesEvidenceGate(r.slug, approved));
   // Only hotels with a numeric Pool Score and a numbered place are ranked.
   const withPhotos = sortHotels(
@@ -415,7 +416,7 @@ export async function getCityHubSummary(citySlug: string): Promise<CityHubSummar
 export async function listCityHotels(citySlug: string) {
   const { data, error, count } = await supabaseAdmin
     .from("public_hotels_view")
-    .select(CANONICAL_SELECT, { count: "exact" })
+    .select(CANONICAL_SELECT)
     .eq("city_slug", citySlug)
     .eq("ranking_eligible", true)
     .order("pool_score_0_10", { ascending: false, nullsFirst: false })
@@ -423,7 +424,8 @@ export async function listCityHotels(citySlug: string) {
     .order("name", { ascending: true });
   if (error) throw new Error(error.message);
   const all = (data ?? []) as unknown as CanonicalHotel[];
-  const approved = await getApprovedEvidenceSlugs();
+  // passesEvidenceGate currently checks only a non-empty slug; no score-table read is needed.
+  const approved = new Set<string>();
   const rows = all.filter((r) => passesEvidenceGate(r.slug, approved));
   const withPhotos = onlyDisplayable((await attachHeroPhotos(rows)) as CanonicalHotel[]);
   return { hotels: sortHotels(withPhotos), total: withPhotos.length };

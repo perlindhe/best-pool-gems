@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HotelPoolCard } from "@/components/HotelPoolCard";
-import { listRankedHotels, listRankingFacets, listPendingScoreHotels, type RankedHotel } from "@/lib/rankings.functions";
+import { getRankingPage, type RankedHotel } from "@/lib/rankings.functions";
 import { cardFacts, plural } from "@/lib/hotel-status";
 
 const PAGE_SIZE = 24;
@@ -66,6 +66,8 @@ export const Route = createFileRoute("/rankings")({
     return out;
   },
   loaderDeps: ({ search }) => search,
+  staleTime: 60_000,
+  preloadStaleTime: 60_000,
   loader: async ({ deps }) => {
     const page = deps.page ?? 1;
     const { city, minScore, poolSize, confidence, ...rest } = deps;
@@ -75,12 +77,8 @@ export const Route = createFileRoute("/rankings")({
     if (poolSize) filters.poolSize = poolSize;
     if (confidence) filters.confidence = confidence;
     for (const t of TOGGLES) if (rest[t.key]) filters[t.key] = true;
-    const [result, facets, pending] = await Promise.all([
-      listRankedHotels({ data: filters }),
-      listRankingFacets({ data: Object.fromEntries(Object.entries(filters).filter(([k]) => k !== "city")) }),
-      listPendingScoreHotels({ data: city ? { city } : {} }),
-    ]);
-    return { ...result, cities: facets.cities, maxScore: facets.maxScore, page, pending: pending.hotels };
+    const result = await getRankingPage({ data: filters });
+    return { ...result, page };
   },
   head: ({ match, loaderData }) => {
     const s = (match.search ?? {}) as Search;

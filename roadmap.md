@@ -61,3 +61,9 @@
 - AI-klassificering: max 12 kommentarer (var 40), 600 tecken per kommentar (var 1200).
 - Faktasökning: 2 sökfrågor per hotell (var 4).
 - Schema oförändrat: 1:a och 15:e varje månad. QA 75/75 + tsgo ok.
+
+## Snabbare sidor
+- [x] Samla startsidans sju hotelluppslag och rankingens överlappande uppslag
+- [x] Kort återanvändning vid återbesök, utan delad serverminnescache
+- [x] Parallella hotelluppslag och undersökning av hotellsidornas startfel
+- [x] Kontrollera oförändrade listor, filter och betyg samt webbläsare och QA
